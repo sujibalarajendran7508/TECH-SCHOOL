@@ -88,7 +88,8 @@ python -m pytest -v
    - Start command: `gunicorn wsgi:app --bind 0.0.0.0:$PORT`
    - For persistent student photos & QR PNGs in production, mount a persistent disk at `storage/` or back `save_student_photo` / `generate_qr_png_file` with object storage (S3 / R2 / GCS).
 3. **Full-Stack Deployment on Vercel (`wsgi.py` + PostgreSQL):**
-   - `vercel.json` routes all HTTP traffic (`/(.*)`) to Flask (`wsgi.py`), while `backend/config.py` automatically detects Vercel serverless (`VERCEL=1`), writes any temporary runtime files under `/tmp`, and streams missing QR PNG images cleanly from memory.
+   - Vercel automatically detects `wsgi.py` (`app = create_app()`) as a zero-config Flask application serving `/api/*`, `/src/*`, and SPA routes while preserving `PATH_INFO` (`vercel.json` is left empty so edge rewrites do not override request paths).
+   - `backend/config.py` detects Vercel serverless (`VERCEL=1`), writes temporary runtime files under `/tmp`, and streams missing QR PNG images cleanly from memory.
    - Add a hosted PostgreSQL database (e.g., **Neon** or **Supabase**) and set these Vercel Project Environment Variables:
      - `DATABASE_URL` = your PostgreSQL connection URI
      - `SECRET_KEY` = strong random secret hex string
