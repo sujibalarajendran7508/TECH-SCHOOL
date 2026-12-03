@@ -1,0 +1,189 @@
+/* QR Smart Student — Unified Design System Tokens & Reusable Component Styles */
+:root {
+  --qs-primary: #0037B0;
+  --qs-primary-hover: #1D4ED8;
+  --qs-secondary: #4E45D5;
+  --qs-secondary-soft: #EFEFFF;
+  --qs-tertiary: #004E47;
+  --qs-surface: #F8FAFF;
+  --qs-surface-card: #FFFFFF;
+  --qs-surface-low: #F3F2FE;
+  --qs-ink: #1A1B23;
+  --qs-ink-muted: #434655;
+  --qs-border: #C4C5D7;
+  --qs-success: #15803D;
+  --qs-warning: #B45309;
+  --qs-error: #BA1A1A;
+  --qs-info: #0369A1;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Accessible high-contrast keyboard focus ring across all interactive controls */
+:focus-visible {
+  outline: 2px solid var(--qs-primary);
+  outline-offset: 2px;
+}
+
+/* Consistent Material Symbols alignment */
+.material-symbols-outlined,
+.material-symbols-rounded,
+.material-symbols-sharp,
+.material-icons {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+/* Reusable Button Tokens */
+.qs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0.5rem 1.125rem;
+  border-radius: 8px;
+  font-family: "Radio Canada Big", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, transform 80ms ease-out, box-shadow 120ms ease-out;
+  cursor: pointer;
+}
+
+.qs-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.qs-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.qs-btn-primary {
+  background-color: var(--qs-primary);
+  color: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(26, 27, 35, 0.08);
+}
+
+.qs-btn-primary:hover:not(:disabled) {
+  background-color: var(--qs-primary-hover);
+}
+
+.qs-btn-secondary {
+  background-color: var(--qs-surface-card);
+  color: var(--qs-primary);
+  border: 1px solid var(--qs-border);
+}
+
+.qs-btn-secondary:hover:not(:disabled) {
+  background-color: var(--qs-secondary-soft);
+  border-color: var(--qs-primary);
+}
+
+.qs-btn-outline {
+  background-color: var(--qs-surface-card);
+  color: var(--qs-ink);
+  border: 1px solid var(--qs-border);
+}
+
+.qs-btn-outline:hover:not(:disabled) {
+  background-color: var(--qs-surface-low);
+}
+
+.qs-btn-danger {
+  background-color: var(--qs-error);
+  color: #FFFFFF;
+}
+
+.qs-btn-danger:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+/* Reusable Input Field Consistency */
+.qs-input {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 8px;
+  border: 1px solid var(--qs-border);
+  background-color: var(--qs-surface-card);
+  color: var(--qs-ink);
+  transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+
+.qs-input:focus {
+  border-color: var(--qs-primary);
+  box-shadow: 0 0 0 3px rgba(0, 55, 176, 0.14);
+  outline: none;
+}
+
+.qs-input[aria-invalid="true"] {
+  border-color: var(--qs-error);
+  box-shadow: 0 0 0 3px rgba(186, 26, 26, 0.12);
+}
+
+/* Subtle horizontal scrollbar styling for responsive tables */
+.qs-table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Scanner sweep & page transitions */
+@keyframes scan-sweep {
+  0%, 100% { transform: translateY(-76px); }
+  50% { transform: translateY(76px); }
+}
+
+.animate-scan-sweep {
+  animation: scan-sweep 2.2s ease-in-out infinite;
+}
+
+@keyframes page-fade {
+  from { opacity: 0.78; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.page-enter {
+  animation: page-fade 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .animate-scan-sweep, .page-enter { animation: none; }
+}
+
+@media print {
+  .no-print,
+  aside,
+  header.sticky,
+  nav[aria-label="Mobile bottom navigation"],
+  #toast-region {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    min-height: auto !important;
+  }
+  .print-only-modal {
+    position: static !important;
+    inset: auto !important;
+    background: #FFFFFF !important;
+    padding: 0 !important;
+  }
+  .print-only-card {
+    box-shadow: none !important;
+    border: 1px solid #C4C5D7 !important;
+  }
+}
