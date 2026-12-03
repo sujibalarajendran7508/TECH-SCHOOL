@@ -1,42 +1,94 @@
-"""Application configuration for local development (SQLite) and production (PostgreSQL)."""
+"""Application configuration for local development (SQLite) and production (PostgreSQL / Vercel)."""
 
 import os
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-INSTANCE_DIR = BASE_DIR / "instance"
-UPLOAD_DIR = BASE_DIR / "storage" / "uploads"
-QR_STORAGE_DIR = BASE_DIR / "storage" / "qr_codes"
+IS_SERVERLESS = bool(
+    os.environ.get("VERCEL")
+    or os.environ.get("VERCEL_ENV")
+    or os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
+)
+
+
+def _is_dir_writable(path: Path) -> bool:
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        probe = path / ".write_probe"
+        probe.touch()
+        probe.unlink()
+        return True
+    except OSError:
+        return False
+
+
+def _default_runtime_root() -> Path:
+    if IS_SERVERLESS:
+        return Path(tempfile.gettempdir()) / "smart_student"
+    return BASE_DIR
+
+
+RUNTIME_ROOT = _default_runtime_root()
+INSTANCE_DIR = RUNTIME_ROOT / "instance"
+UPLOAD_DIR = (RUNTIME_ROOT / "storage" / "uploads") if IS_SERVERLESS else (BASE_DIR / "storage" / "uploads")
+QR_STORAGE_DIR = (RUNTIME_ROOT / "storage" / "qr_codes") if IS_SERVERLESS else (BASE_DIR / "storage" / "qr_codes")
+
+
+def ensure_writable_dir(preferred: Path, fallback_sub: str) -> Path:
+    """Return a writable directory, falling back to OS temp when deployment root is read-only."""
+    if _is_dir_writable(preferred):
+        return preferred
+    fallback = Path(tempfile.gettempdir()) / "smart_student" / fallback_sub
+    fallback.mkdir(parents=True, exist_ok=True)
+    return fallback
 
 
 def _normalize_database_url(raw_url: str | None) -> str:
     if not raw_url:
-        INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
-        return f"sqlite:///{(INSTANCE_DIR / 'smart_student.db').as_posix()}"
+        db_dir = ensure_writable_dir(INSTANCE_DIR, "instance")
+        return f"sqlite:///{(db_dir / 'smart_student.db').as_posix()}"
     if raw_url.startswith("postgres://"):
         return raw_url.replace("postgres://", "postgresql://", 1)
     return raw_url
+
+
+def _default_public_app_url() -> str:
+    explicit = os.environ.get("PUBLIC_APP_URL", "").strip()
+    if explicit:
+        return explicit
+    vercel_host = (
+        os.environ.get("VERCEL_PROJECT_PRODUCTION_URL")
+        or os.environ.get("VERCEL_URL")
+        or ""
+    ).strip()
+    if vercel_host:
+        return vercel_host if vercel_host.startswith("http") else f"https://{vercel_host}"
+    return ""
 
 
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY") or "dev-only-insecure-secret-change-in-production"
     SQLALCHEMY_DATABASE_URI = _normalize_database_url(os.environ.get("DATABASE_URL"))
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
 
     # Session & cookie security
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = os.environ.get("SESSION_COOKIE_SAMESITE", "Lax")
-    SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "false").lower() == "true"
+    SESSION_COOKIE_SECURE = (
+        os.environ.get("SESSION_COOKIE_SECURE", "true" if IS_SERVERLESS else "false").lower() == "true"
+    )
     PERMANENT_SESSION_LIFETIME = timedelta(
         minutes=int(os.environ.get("SESSION_TIMEOUT_MINUTES", "120"))
     )
 
     # CORS & public origin for QR URLs
     FRONTEND_ORIGIN = os.environ.get("FRONTEND_ORIGIN", "*")
-    PUBLIC_APP_URL = os.environ.get("PUBLIC_APP_URL", "")
+    PUBLIC_APP_URL = _default_public_app_url()
 
-    # File storage
+    # File storage (automatically uses /tmp on read-only serverless filesystems)
     UPLOAD_FOLDER = str(UPLOAD_DIR)
     QR_FOLDER = str(QR_STORAGE_DIR)
     MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB max upload

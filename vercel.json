@@ -1,8 +1,8 @@
 {
   "rewrites": [
     {
-      "source": "/((?!src/|favicon\\.ico).*)",
-      "destination": "/index.html"
+      "source": "/(.*)",
+      "destination": "/wsgi.py"
     }
   ]
 }

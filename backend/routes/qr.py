@@ -1,12 +1,13 @@
 """Admin QR Code Management APIs: list, generate, regenerate, revoke, batch generate, serve PNG."""
 
+import io
 from pathlib import Path
 
 from flask import Blueprint, jsonify, request, send_file
 
 from ..extensions import db
 from ..models import QRCode, Student, utcnow
-from ..services.qr_service import generate_qr_png_file, issue_qr_for_student
+from ..services.qr_service import generate_qr_png_bytes, generate_qr_png_file, issue_qr_for_student
 from ..services.security import admin_required, log_audit
 
 qr_bp = Blueprint("qr", __name__, url_prefix="/api/qr")
@@ -118,17 +119,27 @@ def serve_qr_image(qr_id):
     if not qr:
         return jsonify({"error": "QR code not found."}), 404
 
-    path = Path(qr.qr_image_path) if qr.qr_image_path else None
-    if not path or not path.exists():
-        path = Path(generate_qr_png_file(qr.unique_token, f"qr_{qr.student_id}_{qr.id}"))
-        qr.qr_image_path = str(path)
-        db.session.commit()
-
     as_dl = request.args.get("download", "false").lower() == "true"
     reg = qr.student.register_number if qr.student else f"qr-{qr.id}"
+    filename = f"{reg}-qr.png"
+
+    path = Path(qr.qr_image_path) if qr.qr_image_path else None
+    if not path or not path.exists():
+        try:
+            path = Path(generate_qr_png_file(qr.unique_token, f"qr_{qr.student_id}_{qr.id}"))
+            qr.qr_image_path = str(path)
+            db.session.commit()
+        except OSError:
+            return send_file(
+                io.BytesIO(generate_qr_png_bytes(qr.unique_token)),
+                mimetype="image/png",
+                as_attachment=as_dl,
+                download_name=filename,
+            )
+
     return send_file(
         path,
         mimetype="image/png",
         as_attachment=as_dl,
-        download_name=f"{reg}-qr.png",
+        download_name=filename,
     )

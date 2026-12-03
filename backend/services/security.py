@@ -94,8 +94,9 @@ def save_student_photo(file_storage) -> tuple[str | None, str | None]:
     if len(data) > MAX_IMAGE_BYTES:
         return None, "Image exceeds maximum allowed size of 2 MB."
 
-    upload_dir = Path(current_app.config["UPLOAD_FOLDER"])
-    upload_dir.mkdir(parents=True, exist_ok=True)
+    from ..config import ensure_writable_dir
+    upload_dir = ensure_writable_dir(Path(current_app.config["UPLOAD_FOLDER"]), "uploads")
+    current_app.config["UPLOAD_FOLDER"] = str(upload_dir)
     safe_name = f"student_{uuid.uuid4().hex}.{ext}"
     dest = upload_dir / safe_name
     dest.write_bytes(data)

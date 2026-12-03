@@ -1,11 +1,13 @@
 """Unique cryptographic QR token & image generation using Python qrcode library."""
 
+import io
 import secrets
 from pathlib import Path
 
 import qrcode
 from flask import current_app
 
+from ..config import ensure_writable_dir
 from ..extensions import db
 from ..models import QRCode, Student, utcnow
 
@@ -17,11 +19,7 @@ def build_qr_access_url(token: str, base_url: str = "") -> str:
     return f"/student/access/{token}"
 
 
-def generate_qr_png_file(token: str, filename_stem: str) -> str:
-    qr_dir = Path(current_app.config["QR_FOLDER"])
-    qr_dir.mkdir(parents=True, exist_ok=True)
-    file_path = qr_dir / f"{filename_stem}.png"
-
+def generate_qr_png_bytes(token: str) -> bytes:
     payload = build_qr_access_url(token)
     qr = qrcode.QRCode(
         version=None,
@@ -32,7 +30,16 @@ def generate_qr_png_file(token: str, filename_stem: str) -> str:
     qr.add_data(payload)
     qr.make(fit=True)
     img = qr.make_image(fill_color="#1A1B23", back_color="#FFFFFF")
-    img.save(file_path)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def generate_qr_png_file(token: str, filename_stem: str) -> str:
+    qr_dir = ensure_writable_dir(Path(current_app.config["QR_FOLDER"]), "qr_codes")
+    current_app.config["QR_FOLDER"] = str(qr_dir)
+    file_path = qr_dir / f"{filename_stem}.png"
+    file_path.write_bytes(generate_qr_png_bytes(token))
     return str(file_path)
 
 

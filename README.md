@@ -87,6 +87,10 @@ python -m pytest -v
    - Set environment variables from `.env.example` (`SECRET_KEY`, `DATABASE_URL`, `PUBLIC_APP_URL`, `FRONTEND_ORIGIN`, `SESSION_COOKIE_SECURE=true`, `SESSION_COOKIE_SAMESITE=None`).
    - Start command: `gunicorn wsgi:app --bind 0.0.0.0:$PORT`
    - For persistent student photos & QR PNGs in production, mount a persistent disk at `storage/` or back `save_student_photo` / `generate_qr_png_file` with object storage (S3 / R2 / GCS).
-3. **Frontend (Vercel):**
-   - Set `<meta name="api-base" content="https://your-flask-backend.onrender.com">` in `index.html`.
-   - `vercel.json` is pre-configured for SPA clean-URL rewrites (`/student/*`, `/admin/*`, `/about`, `/features`, `/how-it-works`).
+3. **Full-Stack Deployment on Vercel (`wsgi.py` + PostgreSQL):**
+   - `vercel.json` routes all HTTP traffic (`/(.*)`) to Flask (`wsgi.py`), while `backend/config.py` automatically detects Vercel serverless (`VERCEL=1`), writes any temporary runtime files under `/tmp`, and streams missing QR PNG images cleanly from memory.
+   - Add a hosted PostgreSQL database (e.g., **Neon** or **Supabase**) and set these Vercel Project Environment Variables:
+     - `DATABASE_URL` = your PostgreSQL connection URI
+     - `SECRET_KEY` = strong random secret hex string
+     - `ADMIN_EMAIL` / `ADMIN_USERNAME` / `ADMIN_PASSWORD` = initial administrator login credentials
+   - *(Optional separate hosting)*: If hosting only the static UI on Vercel with Flask on Render/Railway, add `<meta name="api-base" content="https://your-flask-backend.onrender.com">` to `index.html`.

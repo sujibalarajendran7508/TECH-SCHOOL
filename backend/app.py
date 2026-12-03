@@ -5,8 +5,9 @@ from pathlib import Path
 
 from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
+from sqlalchemy.exc import IntegrityError
 
-from .config import BASE_DIR, Config
+from .config import BASE_DIR, Config, ensure_writable_dir
 from .extensions import db, migrate
 from .routes.academic import (
     announcements_bp,
@@ -30,9 +31,9 @@ def create_app(config_class=Config):
     )
     app.config.from_object(config_class)
 
-    # Ensure storage directories exist
-    Path(app.config["UPLOAD_FOLDER"]).mkdir(parents=True, exist_ok=True)
-    Path(app.config["QR_FOLDER"]).mkdir(parents=True, exist_ok=True)
+    # Ensure writable storage directories exist (automatically falls back to /tmp on read-only serverless hosts)
+    app.config["UPLOAD_FOLDER"] = str(ensure_writable_dir(Path(app.config["UPLOAD_FOLDER"]), "uploads"))
+    app.config["QR_FOLDER"] = str(ensure_writable_dir(Path(app.config["QR_FOLDER"]), "qr_codes"))
 
     db.init_app(app)
     migrate.init_app(app, db, directory=str(BASE_DIR / "migrations"))
@@ -79,15 +80,17 @@ def create_app(config_class=Config):
     def handle_413(err):
         return jsonify({"error": "Uploaded file is too large (max 5 MB).", "code": "PAYLOAD_TOO_LARGE"}), 413
 
-    # SPA routes & root static serving
+    # SPA routes & public frontend static assets only (never expose backend/config files)
     @app.get("/")
     @app.get("/<path:path>")
     def serve_spa(path=""):
         if path.startswith("api/"):
             return jsonify({"error": "Endpoint not found", "code": "NOT_FOUND"}), 404
-        candidate = (BASE_DIR / path).resolve()
-        if path and candidate.is_file() and BASE_DIR in candidate.parents:
-            return send_from_directory(BASE_DIR, path)
+        clean_path = path.lstrip("/")
+        if clean_path.startswith("src/") or clean_path in {"favicon.ico", "robots.txt"}:
+            candidate = (BASE_DIR / clean_path).resolve()
+            if candidate.is_file() and BASE_DIR in candidate.parents:
+                return send_from_directory(BASE_DIR, clean_path)
         return send_from_directory(BASE_DIR, "index.html")
 
     @app.cli.command("seed")
@@ -101,6 +104,10 @@ def create_app(config_class=Config):
     if os.environ.get("AUTO_INIT_DB", "true").lower() == "true" and not app.config.get("TESTING", False):
         with app.app_context():
             db.create_all()
-            seed_database()
+            try:
+                seed_database()
+            except IntegrityError:
+                # Concurrent serverless cold starts can race to insert seed records
+                db.session.rollback()
 
     return app

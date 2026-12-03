@@ -308,3 +308,46 @@ def test_assignments_announcements_dashboard_and_reports(client, app):
     assert csv_res.status_code == 200
     assert "text/csv" in csv_res.mimetype
     assert b"NPS-10A-042" in csv_res.data
+
+
+def test_serverless_readonly_paths_and_spa_security(monkeypatch, tmp_path):
+    """Ensure serverless/Vercel environments fall back cleanly to /tmp without crashing on read-only paths."""
+    import importlib
+    import tempfile
+    import backend.config as cfg
+    import backend.app as app_mod
+
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_PROJECT_PRODUCTION_URL", "tech-school.vercel.app")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("PUBLIC_APP_URL", raising=False)
+    monkeypatch.setenv("TEMP", str(tmp_path))
+    monkeypatch.setenv("TMP", str(tmp_path))
+    monkeypatch.setattr(tempfile, "tempdir", None)
+
+    try:
+        reloaded_cfg = importlib.reload(cfg)
+        assert reloaded_cfg.IS_SERVERLESS is True
+        assert str(tmp_path) in str(reloaded_cfg.UPLOAD_DIR)
+        assert str(tmp_path) in str(reloaded_cfg.QR_STORAGE_DIR)
+        assert reloaded_cfg.Config.PUBLIC_APP_URL == "https://tech-school.vercel.app"
+        assert reloaded_cfg.Config.SESSION_COOKIE_SECURE is True
+
+        reloaded_app = importlib.reload(app_mod)
+        vercel_app = reloaded_app.create_app(reloaded_cfg.TestConfig)
+        v_client = vercel_app.test_client()
+
+        assert v_client.get("/api/health").status_code == 200
+        home_res = v_client.get("/")
+        assert home_res.status_code == 200
+        assert b"QR Smart Student" in home_res.data
+
+        # Ensure backend source files are never exposed via SPA static handler
+        leak_res = v_client.get("/backend/config.py")
+        assert leak_res.status_code == 200
+        assert b"SQLALCHEMY_DATABASE_URI" not in leak_res.data
+    finally:
+        monkeypatch.delenv("VERCEL", raising=False)
+        monkeypatch.delenv("VERCEL_PROJECT_PRODUCTION_URL", raising=False)
+        importlib.reload(cfg)
+        importlib.reload(app_mod)
