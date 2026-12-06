@@ -20,6 +20,18 @@ export async function renderAdminStudentFormPage({ params, path }) {
   const targetId = params?.id || null;
   const app = document.getElementById('app');
 
+  let schoolCfg = {
+    classes: ['LKG', 'UKG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12'],
+    sections: ['Section A', 'Section B', 'Section C'],
+    academic_years: ['2025–26', '2026–27', '2027–28'],
+  };
+  try {
+    const cfg = await api.school.config();
+    if (cfg && cfg.classes?.length) schoolCfg = cfg;
+  } catch {
+    // Fallback to standard school list
+  }
+
   let existing = null;
   if (isEditRoute) {
     app.innerHTML = renderAdminShell('/admin/students', loadingSkeletonHtml('Loading student record...'), { maxWidthClass: 'max-w-5xl' });
@@ -28,12 +40,12 @@ export async function renderAdminStudentFormPage({ params, path }) {
       const res = await api.students.get(targetId);
       existing = res.student;
     } catch {
-      document.title = 'Student Not Found — QR Smart Student';
+      document.title = 'Student Not Found — SRI SWAMY INTERNATIONAL SCHOOL';
       app.innerHTML = renderAdminShell('/admin/students', `
         <div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-8 shadow-sm flex flex-col items-center text-center gap-3">
           <span class="font-mono text-mono-md text-warning">NOT_FOUND</span>
           <h1 class="font-title text-title-lg text-on-surface">Student Not Found</h1>
-          <p class="font-body text-body-md text-on-surface-variant">No student matches register reference "${escapeHtml(targetId)}".</p>
+          <p class="font-body text-body-md text-on-surface-variant">No student matches admission/ID reference "${escapeHtml(targetId)}".</p>
           <a href="/admin/students" class="mt-2 px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">Back to Student Management</a>
         </div>
       `);
@@ -42,9 +54,15 @@ export async function renderAdminStudentFormPage({ params, path }) {
     }
   }
 
-  document.title = isEditRoute ? `Edit ${existing.full_name} — QR Smart Student` : 'Add Student — QR Smart Student';
+  document.title = isEditRoute
+    ? `Edit ${existing.full_name} — SRI SWAMY INTERNATIONAL SCHOOL`
+    : 'Add Student — SRI SWAMY INTERNATIONAL SCHOOL';
   const val = (key, fallback = '') => (existing ? (existing[key] ?? fallback) : fallback);
   let lastSavedStudent = existing;
+
+  const classOptions = Array.from(new Set([...(schoolCfg.classes || []), val('class_name') || val('year')].filter(Boolean)));
+  const sectionOptions = Array.from(new Set([...(schoolCfg.sections || []), val('section')].filter(Boolean)));
+  const yearOptions = Array.from(new Set([...(schoolCfg.academic_years || []), val('academic_year') || val('batch')].filter(Boolean)));
 
   const content = `
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -93,12 +111,18 @@ export async function renderAdminStudentFormPage({ params, path }) {
             </select>
           </label>
           <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-on-surface">Blood Group</span>
+            <select id="f-blood" class="qs-input px-3.5 py-2.5 font-body text-body-md">
+              ${['', 'O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((bg) => `<option value="${bg}" ${(val('blood_group') || '') === bg ? 'selected' : ''}>${bg || 'Select Blood Group'}</option>`).join('')}
+            </select>
+          </label>
+          <label class="flex flex-col gap-1.5">
             <span class="font-label text-label-md text-on-surface">Contact Number *</span>
             <input id="f-phone" type="tel" value="${escapeHtml(val('contact_number'))}" placeholder="+91 98450 21490" required class="qs-input px-3.5 py-2.5 font-body text-body-md">
           </label>
           <label class="flex flex-col gap-1.5">
             <span class="font-label text-label-md text-on-surface">Email *</span>
-            <input id="f-email" type="email" value="${escapeHtml(val('email'))}" placeholder="student@northbridge.edu" required class="qs-input px-3.5 py-2.5 font-body text-body-md">
+            <input id="f-email" type="email" value="${escapeHtml(val('email'))}" placeholder="student@sriswamyschool.edu" required class="qs-input px-3.5 py-2.5 font-body text-body-md">
           </label>
           <div class="flex flex-col gap-1.5">
             <span class="font-label text-label-md text-on-surface">Student Photograph (PNG/JPG, max 2MB)</span>
@@ -110,45 +134,49 @@ export async function renderAdminStudentFormPage({ params, path }) {
         </div>
       </section>
 
-      <!-- Academic Information -->
+      <!-- School Academic Information -->
       <section class="bg-surface-container-lowest border border-outline-variant rounded-lg p-6 shadow-sm flex flex-col gap-4">
-        <h2 class="font-title text-title-lg text-on-surface pb-2 border-b border-outline-variant">2. Academic Information</h2>
+        <h2 class="font-title text-title-lg text-on-surface pb-2 border-b border-outline-variant">2. School &amp; Class Information</h2>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <label class="flex flex-col gap-1.5">
-            <span class="font-label text-label-md text-on-surface">Register Number *</span>
-            <input id="f-reg" type="text" value="${escapeHtml(val('register_number'))}" placeholder="NPS-10A-043" required ${isEditRoute ? 'readonly' : ''} class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-mono text-mono-md text-on-surface ${isEditRoute ? 'bg-surface-container-low' : ''}">
+            <span class="font-label text-label-md text-on-surface">Student ID / Register No. *</span>
+            <input id="f-reg" type="text" value="${escapeHtml(val('register_number'))}" placeholder="SSIS-10A-043" required ${isEditRoute ? 'readonly' : ''} class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-mono text-mono-md text-on-surface ${isEditRoute ? 'bg-surface-container-low' : ''}">
           </label>
           <label class="flex flex-col gap-1.5">
-            <span class="font-label text-label-md text-on-surface">Department *</span>
-            <select id="f-dept" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
-              ${['Science', 'Computer Science', 'Commerce', 'General', 'Humanities'].map((d) => `<option ${val('department', 'Science') === d ? 'selected' : ''}>${d}</option>`).join('')}
-            </select>
+            <span class="font-label text-label-md text-on-surface">Admission Number</span>
+            <input id="f-adm-no" type="text" value="${escapeHtml(val('admission_number') || '')}" placeholder="ADM-2026-0001" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-mono text-mono-md text-on-surface">
           </label>
           <label class="flex flex-col gap-1.5">
-            <span class="font-label text-label-md text-on-surface">Course *</span>
-            <input id="f-course" type="text" value="${escapeHtml(val('course', 'High School'))}" placeholder="High School" required class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
+            <span class="font-label text-label-md text-on-surface">Admission Date</span>
+            <input id="f-adm-date" type="date" value="${escapeHtml(val('admission_date') || '')}" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
           </label>
           <label class="flex flex-col gap-1.5">
-            <span class="font-label text-label-md text-on-surface">Year / Class *</span>
+            <span class="font-label text-label-md text-on-surface">Class *</span>
             <select id="f-year" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
-              ${['Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'].map((c) => `<option ${val('year', 'Grade 10') === c ? 'selected' : ''}>${c}</option>`).join('')}
+              ${classOptions.map((c) => `<option ${(val('class_name') || val('year') || 'Class 10') === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
             </select>
           </label>
           <label class="flex flex-col gap-1.5">
             <span class="font-label text-label-md text-on-surface">Section *</span>
             <select id="f-section" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
-              ${['Section A', 'Section B', 'Section C'].map((sec) => `<option ${val('section', 'Section A') === sec ? 'selected' : ''}>${sec}</option>`).join('')}
+              ${sectionOptions.map((sec) => `<option ${val('section', 'Section A') === sec ? 'selected' : ''}>${escapeHtml(sec)}</option>`).join('')}
             </select>
           </label>
           <label class="flex flex-col gap-1.5">
-            <span class="font-label text-label-md text-on-surface">Semester / Term *</span>
-            <select id="f-semester" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
-              ${['Term 1', 'Term 2', 'Semester 1', 'Semester 2'].map((t) => `<option ${val('semester', 'Term 2') === t ? 'selected' : ''}>${t}</option>`).join('')}
+            <span class="font-label text-label-md text-on-surface">Academic Year *</span>
+            <select id="f-batch" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
+              ${yearOptions.map((y) => `<option ${(val('academic_year') || val('batch') || '2026–27') === y ? 'selected' : ''}>${escapeHtml(y)}</option>`).join('')}
             </select>
           </label>
           <label class="flex flex-col gap-1.5">
-            <span class="font-label text-label-md text-on-surface">Batch / Session</span>
-            <input id="f-batch" type="text" value="${escapeHtml(val('batch', '2026–27'))}" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
+            <span class="font-label text-label-md text-on-surface">Class Teacher</span>
+            <input id="f-class-teacher" type="text" value="${escapeHtml(val('class_teacher') || '')}" placeholder="Mrs. Kavitha Nair" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-on-surface">Student Status</span>
+            <select id="f-status" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
+              ${['Active', 'Inactive', 'Archived'].map((st) => `<option ${val('student_status', 'Active') === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
           </label>
         </div>
       </section>
@@ -162,12 +190,26 @@ export async function renderAdminStudentFormPage({ params, path }) {
             <input id="f-guardian" type="text" value="${escapeHtml(val('guardian_name'))}" placeholder="Parent or guardian full name" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
           </label>
           <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-on-surface">Relationship</span>
+            <select id="f-grel" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
+              ${['Father', 'Mother', 'Legal Guardian', 'Parent / Guardian', 'Other'].map((r) => `<option ${(val('guardian_relationship') || 'Father') === r ? 'selected' : ''}>${r}</option>`).join('')}
+            </select>
+          </label>
+          <label class="flex flex-col gap-1.5">
             <span class="font-label text-label-md text-on-surface">Guardian Contact</span>
             <input id="f-gphone" type="tel" value="${escapeHtml(val('guardian_contact'))}" placeholder="+91 98450 11223" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
           </label>
-          <label class="flex flex-col gap-1.5 md:col-span-2">
-            <span class="font-label text-label-md text-on-surface">Residential Address</span>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-on-surface">Guardian Email</span>
+            <input id="f-gemail" type="email" value="${escapeHtml(val('guardian_email') || '')}" placeholder="parent@example.com" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-on-surface">Student Residential Address</span>
             <input id="f-addr" type="text" value="${escapeHtml(val('address'))}" placeholder="42 Maplewood Avenue, Indiranagar" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-md text-on-surface">Guardian Address</span>
+            <input id="f-gaddr" type="text" value="${escapeHtml(val('guardian_address') || '')}" placeholder="Same as residential address" class="rounded-DEFAULT border border-outline-variant px-3.5 py-2.5 font-body text-body-md text-on-surface">
           </label>
         </div>
       </section>
@@ -256,18 +298,25 @@ export async function renderAdminStudentFormPage({ params, path }) {
       full_name: document.getElementById('f-name').value.trim(),
       date_of_birth: document.getElementById('f-dob').value,
       gender: document.getElementById('f-gender').value,
+      blood_group: document.getElementById('f-blood')?.value || '',
       contact_number: document.getElementById('f-phone').value.trim(),
       email: document.getElementById('f-email').value.trim(),
       register_number: document.getElementById('f-reg').value.trim(),
-      department: document.getElementById('f-dept').value,
-      course: document.getElementById('f-course').value.trim(),
+      admission_number: document.getElementById('f-adm-no')?.value.trim() || '',
+      admission_date: document.getElementById('f-adm-date')?.value || '',
       year: document.getElementById('f-year').value,
+      class_name: document.getElementById('f-year').value,
       section: document.getElementById('f-section').value,
-      semester: document.getElementById('f-semester').value,
-      batch: document.getElementById('f-batch').value.trim(),
+      batch: document.getElementById('f-batch').value,
+      academic_year: document.getElementById('f-batch').value,
+      class_teacher: document.getElementById('f-class-teacher')?.value.trim() || '',
+      student_status: document.getElementById('f-status')?.value || 'Active',
       guardian_name: document.getElementById('f-guardian').value.trim(),
+      guardian_relationship: document.getElementById('f-grel')?.value || '',
       guardian_contact: document.getElementById('f-gphone').value.trim(),
+      guardian_email: document.getElementById('f-gemail')?.value.trim() || '',
       address: document.getElementById('f-addr').value.trim(),
+      guardian_address: document.getElementById('f-gaddr')?.value.trim() || '',
     };
 
     const requiredIds = [
@@ -288,7 +337,7 @@ export async function renderAdminStudentFormPage({ params, path }) {
     }
     if (firstBad) {
       firstBad.focus();
-      showToast('Please complete all required fields (Full Name, Register No., Email, Contact).', 'error');
+      showToast('Please complete all required fields (Full Name, Student ID, Email, Contact).', 'error');
       return;
     }
 

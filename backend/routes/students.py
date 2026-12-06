@@ -15,6 +15,7 @@ from ..models import (
     SystemSetting,
 )
 from ..services.qr_service import extract_token_from_scan, issue_qr_for_student
+from ..services.school_config import evaluate_marks
 from ..services.security import admin_required, check_rate_limit, log_audit, save_student_photo
 
 students_bp = Blueprint("students", __name__, url_prefix="/api/students")
@@ -24,25 +25,20 @@ portal_bp = Blueprint("portal", __name__, url_prefix="/api/portal")
 def _compute_student_stats(student: Student) -> dict:
     att_rows = Attendance.query.filter_by(student_id=student.id).all()
     held = len(att_rows)
-    present = sum(1 for a in att_rows if a.status == "Present")
-    absent = held - present
-    att_pct = round((present / held) * 100, 1) if held > 0 else 0.0
+    present_exact = sum(1 for a in att_rows if a.status == "Present")
+    late_count = sum(1 for a in att_rows if a.status == "Late")
+    attended = present_exact + late_count
+    absent = held - attended
+    att_pct = round((attended / held) * 100, 1) if held > 0 else 0.0
 
     marks_rows = Marks.query.filter_by(student_id=student.id).all()
     total_obt = sum(m.total_marks for m in marks_rows)
     total_max = sum(m.maximum_marks for m in marks_rows)
     avg_marks = round((total_obt / total_max) * 100, 1) if total_max > 0 else 0.0
 
-    if avg_marks >= 90:
-        overall_grade = "Grade A+"
-    elif avg_marks >= 80:
-        overall_grade = "Grade A"
-    elif avg_marks >= 70:
-        overall_grade = "Grade B+"
-    elif avg_marks >= 60:
-        overall_grade = "Grade B"
-    elif total_max > 0:
-        overall_grade = "Grade C"
+    if total_max > 0:
+        _, raw_grade, _ = evaluate_marks(total_obt, total_max)
+        overall_grade = f"Grade {raw_grade}"
     else:
         overall_grade = "N/A"
 
@@ -52,7 +48,8 @@ def _compute_student_stats(student: Student) -> dict:
     return {
         "attendance_pct": att_pct,
         "days_held": held,
-        "days_present": present,
+        "days_present": present_exact,
+        "days_late": late_count,
         "days_absent": absent,
         "avg_marks_pct": avg_marks,
         "total_marks_obtained": int(total_obt) if float(total_obt).is_integer() else round(total_obt, 1),
@@ -64,20 +61,22 @@ def _compute_student_stats(student: Student) -> dict:
 
 
 def _find_student_by_key(student_key: str) -> Student | None:
-    if str(student_key).isdigit():
-        found = db.session.get(Student, int(student_key))
+    key = str(student_key)
+    if key.isdigit():
+        found = db.session.get(Student, int(key))
         if found:
             return found
-    return Student.query.filter_by(register_number=str(student_key)).first()
+    return Student.query.filter(
+        or_(Student.register_number == key, Student.admission_number == key)
+    ).first()
 
 
 @students_bp.get("/")
 @admin_required
 def list_students():
     q = (request.args.get("q") or "").strip()
-    department = (request.args.get("department") or "").strip()
-    year = (request.args.get("year") or "").strip()
-    semester = (request.args.get("semester") or "").strip()
+    year = (request.args.get("class_name") or request.args.get("year") or "").strip()
+    academic_year = (request.args.get("academic_year") or request.args.get("batch") or "").strip()
     section = (request.args.get("section") or "").strip()
     status = (request.args.get("status") or "Active").strip()
     sort = (request.args.get("sort") or "name_asc").strip()
@@ -93,15 +92,14 @@ def list_students():
             or_(
                 Student.full_name.ilike(like),
                 Student.register_number.ilike(like),
+                Student.admission_number.ilike(like),
                 Student.email.ilike(like),
             )
         )
-    if department and department not in ("All", "All Departments"):
-        query = query.filter(Student.department == department)
     if year and year not in ("All", "All Classes", "All Years"):
         query = query.filter(Student.year == year)
-    if semester and semester not in ("All", "All Terms", "All Semesters"):
-        query = query.filter(Student.semester == semester)
+    if academic_year and academic_year not in ("All", "All Years", "All Academic Years"):
+        query = query.filter(Student.batch == academic_year)
     if section and section not in ("All", "All Sections"):
         query = query.filter(Student.section == section)
 
@@ -136,25 +134,25 @@ def list_students():
 def create_student():
     payload = request.get_json(silent=True) or {}
     full_name = (payload.get("full_name") or "").strip()
-    register_number = (payload.get("register_number") or "").strip().upper()
+    admission_input = (payload.get("admission_number") or "").strip().upper()
+    register_number = (payload.get("register_number") or admission_input or "").strip().upper()
     email = (payload.get("email") or "").strip()
     contact_number = (payload.get("contact_number") or "").strip()
-    department = (payload.get("department") or "Science").strip()
-    course = (payload.get("course") or "High School").strip()
-    year = (payload.get("year") or "Grade 10").strip()
-    semester = (payload.get("semester") or "Term 2").strip()
+    department = (payload.get("department") or "General School").strip()
+    course = (payload.get("course") or "School Education").strip()
+    year = (payload.get("class_name") or payload.get("year") or "Class 10").strip()
+    semester = (payload.get("academic_year") or payload.get("semester") or "2026–27").strip()
     section = (payload.get("section") or "Section A").strip()
+    academic_year = (payload.get("academic_year") or payload.get("batch") or "2026–27").strip()
+    class_teacher = (payload.get("class_teacher") or "").strip() or None
 
     missing = [
         lbl for val, lbl in [
-            (full_name, "Full Name"),
-            (register_number, "Register Number"),
+            (full_name, "Student Full Name"),
+            (register_number, "Admission Number / Student ID"),
             (email, "Email"),
             (contact_number, "Contact Number"),
-            (department, "Department"),
-            (course, "Course"),
-            (year, "Year / Class"),
-            (semester, "Semester / Term"),
+            (year, "Class"),
             (section, "Section"),
         ] if not val
     ]
@@ -164,8 +162,20 @@ def create_student():
     if "@" not in email or "." not in email.split("@")[-1]:
         return jsonify({"error": "Please enter a valid student email address.", "code": "VALIDATION_ERROR"}), 400
 
+    guardian_email = (payload.get("guardian_email") or "").strip() or None
+    if guardian_email and ("@" not in guardian_email or "." not in guardian_email.split("@")[-1]):
+        return jsonify({"error": "Please enter a valid guardian email address.", "code": "VALIDATION_ERROR"}), 400
+
     if Student.query.filter_by(register_number=register_number).first():
-        return jsonify({"error": f"Register Number '{register_number}' already exists.", "code": "DUPLICATE_REGISTER"}), 409
+        return jsonify({"error": f"Admission Number / Student ID '{register_number}' already exists.", "code": "DUPLICATE_REGISTER"}), 409
+
+    admission_number = admission_input or None
+    if admission_number and Student.query.filter_by(admission_number=admission_number).first():
+        return jsonify({"error": f"Admission Number '{admission_number}' already exists.", "code": "DUPLICATE_ADMISSION"}), 409
+
+    status_val = (payload.get("student_status") or "Active").strip()
+    if status_val not in ("Active", "Inactive", "Archived"):
+        return jsonify({"error": "Student status must be Active, Inactive, or Archived.", "code": "VALIDATION_ERROR"}), 400
 
     raw_pin = (payload.get("access_pin") or current_app.config.get("DEFAULT_DEMO_STUDENT_PIN", "2026")).strip()
     student = Student(
@@ -173,19 +183,26 @@ def create_student():
         register_number=register_number,
         date_of_birth=(payload.get("date_of_birth") or "").strip() or None,
         gender=(payload.get("gender") or "Female").strip(),
+        blood_group=(payload.get("blood_group") or "").strip() or None,
         profile_photo=(payload.get("profile_photo") or "").strip() or None,
         email=email,
         contact_number=contact_number,
         address=(payload.get("address") or "").strip(),
         guardian_name=(payload.get("guardian_name") or "").strip(),
+        guardian_relationship=(payload.get("guardian_relationship") or "").strip() or None,
         guardian_contact=(payload.get("guardian_contact") or "").strip(),
+        guardian_email=guardian_email,
+        guardian_address=(payload.get("guardian_address") or "").strip() or None,
         department=department,
         course=course,
         year=year,
         semester=semester,
         section=section,
-        batch=(payload.get("batch") or "2026–27").strip(),
-        student_status="Active",
+        batch=academic_year,
+        class_teacher=class_teacher,
+        admission_date=(payload.get("admission_date") or "").strip() or None,
+        admission_number=admission_number,
+        student_status=status_val,
         access_pin_hash=generate_password_hash(raw_pin) if raw_pin else None,
     )
     db.session.add(student)
@@ -250,15 +267,46 @@ def update_student(student_key):
                 return jsonify({"error": f"Register Number '{reg}' already exists.", "code": "DUPLICATE_REGISTER"}), 409
             student.register_number = reg
 
+    if "admission_number" in payload:
+        adm = (payload.get("admission_number") or "").strip().upper() or None
+        if adm and adm != student.admission_number:
+            if Student.query.filter_by(admission_number=adm).first():
+                return jsonify({"error": f"Admission Number '{adm}' already exists.", "code": "DUPLICATE_ADMISSION"}), 409
+        student.admission_number = adm
+
+    if "guardian_email" in payload:
+        g_email = (payload.get("guardian_email") or "").strip() or None
+        if g_email and ("@" not in g_email or "." not in g_email.split("@")[-1]):
+            return jsonify({"error": "Valid guardian email is required.", "code": "VALIDATION_ERROR"}), 400
+        student.guardian_email = g_email
+
+    if "student_status" in payload and payload["student_status"]:
+        st_val = str(payload["student_status"]).strip()
+        if st_val not in ("Active", "Inactive", "Archived"):
+            return jsonify({"error": "Status must be Active, Inactive, or Archived.", "code": "VALIDATION_ERROR"}), 400
+        student.student_status = st_val
+        if st_val in ("Inactive", "Archived"):
+            from ..models import utcnow
+            for qr in student.qr_codes:
+                if qr.qr_status == "Active":
+                    qr.qr_status = "Revoked"
+                    qr.revoked_date = utcnow()
+
+    if "class_name" in payload and payload["class_name"] is not None:
+        student.year = str(payload["class_name"]).strip()
+    if "academic_year" in payload and payload["academic_year"] is not None:
+        student.batch = str(payload["academic_year"]).strip()
+        student.semester = student.batch
+
     for field in [
-        "date_of_birth", "gender", "contact_number", "address",
-        "guardian_name", "guardian_contact", "department", "course",
-        "year", "semester", "section", "batch", "student_status",
+        "date_of_birth", "gender", "blood_group", "contact_number", "address",
+        "guardian_name", "guardian_relationship", "guardian_contact", "guardian_address",
+        "department", "course", "year", "semester", "section", "batch", "class_teacher", "admission_date",
     ]:
         if field in payload and payload[field] is not None:
-            setattr(student, field, str(payload[field]).strip())
+            setattr(student, field, str(payload[field]).strip() or None if field in ("date_of_birth", "blood_group", "guardian_relationship", "guardian_address", "class_teacher", "admission_date") else str(payload[field]).strip())
 
-    # IMPORTANT: Editing student info does NOT regenerate existing QR!
+    # IMPORTANT: Editing student info does NOT regenerate active QR!
     log_audit("Student Record Updated", "Students", record_id=student.register_number, details=f"Updated record for {student.full_name} ({student.register_number})")
     db.session.commit()
 
@@ -274,17 +322,22 @@ def delete_student(student_key):
     if not student:
         return jsonify({"error": "Student record not found.", "code": "NOT_FOUND"}), 404
 
-    # Soft deletion / deactivation preserves historical attendance and marks integrity
-    student.student_status = "Inactive"
+    payload = request.get_json(silent=True) or {}
+    target_status = (request.args.get("status") or payload.get("status") or "Inactive").strip()
+    if target_status not in ("Inactive", "Archived"):
+        target_status = "Inactive"
+
+    # Soft deletion / archiving preserves historical attendance and marks integrity
+    student.student_status = target_status
     for qr in student.qr_codes:
         if qr.qr_status == "Active":
             qr.qr_status = "Revoked"
             from ..models import utcnow
             qr.revoked_date = utcnow()
 
-    log_audit("Student Deactivated", "Students", record_id=student.register_number, details=f"Deactivated {student.full_name} ({student.register_number})")
+    log_audit(f"Student {target_status}", "Students", record_id=student.register_number, details=f"Marked {student.full_name} ({student.register_number}) as {target_status}")
     db.session.commit()
-    return jsonify({"message": f"Student {student.full_name} deactivated safely."}), 200
+    return jsonify({"message": f"Student {student.full_name} marked {target_status.lower()} safely.", "student": student.to_dict(include_qr=True)}), 200
 
 
 @students_bp.post("/<student_key>/photo")
@@ -410,17 +463,21 @@ def get_portal_student():
                 "subject_name": row.subject.subject_name if row.subject else "Subject",
                 "held": 0,
                 "present": 0,
+                "late": 0,
                 "absent": 0,
             }
         subject_map[sid]["held"] += 1
         if row.status == "Present":
             subject_map[sid]["present"] += 1
+        elif row.status == "Late":
+            subject_map[sid]["late"] += 1
         else:
             subject_map[sid]["absent"] += 1
 
     subject_attendance = []
     for item in subject_map.values():
-        pct = round((item["present"] / item["held"]) * 100, 1) if item["held"] > 0 else 0.0
+        attended = item["present"] + item["late"]
+        pct = round((attended / item["held"]) * 100, 1) if item["held"] > 0 else 0.0
         status_label = "Good Attendance" if pct >= 80 else ("Low Attendance" if pct >= 75 else "Critical Attendance")
         subject_attendance.append({**item, "percentage": pct, "status": status_label})
 
@@ -429,20 +486,33 @@ def get_portal_student():
 
     return jsonify({
         "read_only": True,
+        "school_name": "SRI SWAMY INTERNATIONAL SCHOOL",
         "student": {
             "id": student.id,
+            "school_name": "SRI SWAMY INTERNATIONAL SCHOOL",
             "full_name": student.full_name,
             "register_number": student.register_number,
+            "admission_number": student.admission_number or student.register_number,
+            "date_of_birth": student.date_of_birth,
+            "gender": student.gender,
+            "blood_group": student.blood_group,
             "profile_photo": student.profile_photo,
             "email": student.email,
             "contact_number": student.contact_number,
-            "department": student.department,
-            "course": student.course,
+            "address": student.address,
+            "guardian_name": student.guardian_name,
+            "guardian_relationship": student.guardian_relationship,
+            "guardian_contact": student.guardian_contact,
+            "guardian_email": student.guardian_email,
+            "guardian_address": student.guardian_address,
+            "class_name": student.year,
             "year": student.year,
-            "semester": student.semester,
             "section": student.section,
             "section_short": student.section.replace("Section ", "Sec "),
+            "academic_year": student.batch,
             "batch": student.batch,
+            "class_teacher": student.class_teacher,
+            "admission_date": student.admission_date,
             "student_status": student.student_status,
             "qr_reference": active_qr.qr_reference if active_qr else "—",
         },
@@ -451,6 +521,7 @@ def get_portal_student():
             "overall_pct": stats["attendance_pct"],
             "held": stats["days_held"],
             "present": stats["days_present"],
+            "late": stats.get("days_late", 0),
             "absent": stats["days_absent"],
             "subjects": subject_attendance,
             "history": [r.to_dict() for r in att_rows[:15]],
@@ -462,9 +533,18 @@ def get_portal_student():
 
 @portal_bp.get("/announcements")
 def get_portal_announcements():
-    items = (
-        Announcement.query.filter_by(status="Published")
-        .order_by(Announcement.published_date.desc())
-        .all()
-    )
+    student = None
+    student_id = session.get("portal_student_id")
+    if student_id:
+        student = db.session.get(Student, student_id)
+
+    q = Announcement.query.filter_by(status="Published")
+    if student and student.year:
+        q = q.filter(Announcement.target_class.in_(["All Students", "All Classes", student.year]))
+        if student.section:
+            q = q.filter(Announcement.target_section.in_(["All Sections", student.section]))
+    else:
+        q = q.filter(Announcement.target_class.in_(["All Students", "All Classes"]))
+
+    items = q.order_by(Announcement.published_date.desc()).all()
     return jsonify({"announcements": [a.to_dict() for a in items]}), 200

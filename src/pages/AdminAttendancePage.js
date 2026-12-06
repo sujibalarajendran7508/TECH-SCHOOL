@@ -12,20 +12,30 @@ export async function renderAdminAttendancePage() {
     attCameraScanner = null;
   }
 
-  document.title = 'Attendance Management — QR Smart Student';
+  document.title = 'Attendance Management — SRI SWAMY INTERNATIONAL SCHOOL';
   const admin = await requireAdminSession();
   if (!admin) return;
 
   const app = document.getElementById('app');
-  app.innerHTML = renderAdminShell('/admin/attendance', loadingSkeletonHtml('Loading attendance session controls...'));
+  app.innerHTML = renderAdminShell('/admin/attendance', loadingSkeletonHtml('Loading school attendance session controls...'));
   bindAdminShellEvents();
 
   let subjects = [];
   let students = [];
+  let schoolCfg = {
+    classes: ['LKG', 'UKG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12'],
+    sections: ['Section A', 'Section B', 'Section C'],
+    academic_years: ['2025–26', '2026–27', '2027–28'],
+  };
   try {
-    const [subRes, stuRes] = await Promise.all([api.subjects.list(), api.students.list({ per_page: 100 })]);
+    const [subRes, stuRes, cfgRes] = await Promise.all([
+      api.subjects.list(),
+      api.students.list({ per_page: 200 }),
+      api.school.config(),
+    ]);
     subjects = subRes.subjects || [];
     students = stuRes.students || [];
+    if (cfgRes && cfgRes.classes?.length) schoolCfg = cfgRes;
   } catch (err) {
     app.innerHTML = renderAdminShell('/admin/attendance', `<p class="text-error">${escapeHtml(err.message)}</p>`);
     bindAdminShellEvents();
@@ -39,33 +49,32 @@ export async function renderAdminAttendancePage() {
     `<option value="${sub.id}">${escapeHtml(sub.subject_name)} (${escapeHtml(sub.subject_code)})</option>`
   ).join('');
 
-  const studentSelectOptions = students.map((s) =>
-    `<option value="${s.id}" ${selectedStudent?.id === s.id ? 'selected' : ''}>${escapeHtml(s.full_name)} (${escapeHtml(s.register_number)})</option>`
-  ).join('');
+  const buildStudentOptionsHtml = (list, currentSelectedId) => list.map((s) =>
+    `<option value="${s.id}" ${currentSelectedId === s.id ? 'selected' : ''}>${escapeHtml(s.full_name)} (${escapeHtml(s.admission_number || s.register_number)} • ${escapeHtml(s.class_name || s.year)} ${escapeHtml(s.section_short || s.section)})</option>`
+  ).join('') || '<option value="">No students match selected Class / Section</option>';
+
+  const studentSelectOptions = buildStudentOptionsHtml(students, selectedStudent?.id);
 
   const content = `
     <div>
       <h1 class="font-headline text-headline-lg text-on-surface">Attendance Management</h1>
-      <p class="font-body text-body-md text-on-surface-variant mt-0.5">Select class parameters and scan student ID QR codes to record attendance in the central database.</p>
+      <p class="font-body text-body-md text-on-surface-variant mt-0.5">Filter by Class, Section, Academic Year &amp; Date, then scan student ID QR codes to record attendance.</p>
     </div>
 
-    <!-- Session Controls -->
+    <!-- School Session Controls -->
     <section class="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
       <input id="att-date-input" type="date" value="${todayIso}" aria-label="Select Date" class="rounded-DEFAULT border border-outline-variant px-3 py-2 font-body text-body-md">
-      <select id="att-dept-select" aria-label="Select Department" class="rounded-DEFAULT border border-outline-variant px-3 py-2 font-body text-body-md">
-        <option>Science</option>
-        <option>Computer Science</option>
-        <option>General</option>
-        <option>Humanities</option>
+      <select id="att-class-select" aria-label="Filter by Class" class="rounded-DEFAULT border border-outline-variant px-3 py-2 font-body text-body-md">
+        <option value="All">All Classes</option>
+        ${(schoolCfg.classes || []).map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
       </select>
-      <select id="att-year-select" aria-label="Select Year & Section" class="rounded-DEFAULT border border-outline-variant px-3 py-2 font-body text-body-md">
-        <option>Grade 10 — Sec A</option>
-        <option>Grade 9 — Sec B</option>
-        <option>Grade 12 — Sec A</option>
+      <select id="att-section-select" aria-label="Filter by Section" class="rounded-DEFAULT border border-outline-variant px-3 py-2 font-body text-body-md">
+        <option value="All">All Sections</option>
+        ${(schoolCfg.sections || []).map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
       </select>
-      <select id="att-sem-select" aria-label="Select Semester" class="rounded-DEFAULT border border-outline-variant px-3 py-2 font-body text-body-md">
-        <option>Term 2</option>
-        <option>Term 1</option>
+      <select id="att-year-select" aria-label="Filter by Academic Year" class="rounded-DEFAULT border border-outline-variant px-3 py-2 font-body text-body-md">
+        <option value="All">All Academic Years</option>
+        ${(schoolCfg.academic_years || []).map((y) => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join('')}
       </select>
       <select id="att-subject-select" aria-label="Select Subject" class="rounded-DEFAULT border border-outline-variant px-3 py-2 font-body text-body-md">
         ${subjectOptions}
@@ -95,7 +104,7 @@ export async function renderAdminAttendancePage() {
           <video id="att-qr-video" playsinline muted class="hidden absolute inset-0 w-full h-full object-cover"></video>
           <div class="relative z-10 w-44 h-44 border-2 border-inverse-primary rounded-md flex items-center justify-center bg-surface-container-lowest p-3">
             <div id="att-sweep-line" class="hidden animate-scan-sweep absolute inset-x-2 top-1/2 h-0.5 bg-tertiary-container"></div>
-            <div id="att-qr-placeholder">${renderQrSvg(selectedStudent?.register_number || 'NPS-10A-042', 112, 'Active QR')}</div>
+            <div id="att-qr-placeholder">${renderQrSvg(selectedStudent?.register_number || 'SSIS-10A-042', 112, 'Active QR')}</div>
           </div>
           <p id="att-scanner-caption" class="relative z-10 font-label text-label-md text-inverse-on-surface mt-4 text-center bg-inverse-surface/70 px-3 py-1 rounded-full">Scanner ready</p>
         </div>
@@ -105,12 +114,15 @@ export async function renderAdminAttendancePage() {
           <button type="submit" class="px-4 py-2 rounded-DEFAULT bg-secondary text-on-secondary font-label text-label-md">Identify</button>
         </form>
 
-        <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
-          <select id="att-student-manual-select" aria-label="Or select student manually" class="flex-1 rounded-DEFAULT border border-outline-variant px-3 py-2 font-body text-body-sm">
+        <div class="pt-2 border-t border-outline-variant flex flex-wrap items-center justify-between gap-2">
+          <select id="att-student-manual-select" aria-label="Or select student manually" class="flex-1 min-w-[180px] rounded-DEFAULT border border-outline-variant px-3 py-2 font-body text-body-sm">
             ${studentSelectOptions}
           </select>
-          <button type="button" id="att-mark-present-btn" class="px-3.5 py-2 rounded-DEFAULT bg-success text-on-success font-label text-label-sm hover:opacity-95">Mark Present</button>
-          <button type="button" id="att-mark-absent-btn" class="px-3.5 py-2 rounded-DEFAULT bg-error text-on-error font-label text-label-sm hover:opacity-95">Mark Absent</button>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="att-mark-present-btn" class="px-3 py-2 rounded-DEFAULT bg-success text-on-success font-label text-label-sm hover:opacity-95">Present</button>
+            <button type="button" id="att-mark-late-btn" class="px-3 py-2 rounded-DEFAULT bg-warning text-on-warning font-label text-label-sm hover:opacity-95">Late</button>
+            <button type="button" id="att-mark-absent-btn" class="px-3 py-2 rounded-DEFAULT bg-error text-on-error font-label text-label-sm hover:opacity-95">Absent</button>
+          </div>
         </div>
       </section>
 
@@ -125,8 +137,8 @@ export async function renderAdminAttendancePage() {
             ${studentAvatarHtml(selectedStudent.profile_photo, selectedStudent.full_name, 'w-16 h-16', 'border border-outline-variant')}
             <div>
               <h3 class="font-title text-title-lg text-on-surface">${escapeHtml(selectedStudent.full_name)}</h3>
-              <p class="font-mono text-mono-md text-primary">${escapeHtml(selectedStudent.register_number)}</p>
-              <p class="font-body text-body-sm text-on-surface-variant">${escapeHtml(selectedStudent.department)} • ${escapeHtml(selectedStudent.year)} ${escapeHtml(selectedStudent.section)}</p>
+              <p class="font-mono text-mono-md text-primary">${escapeHtml(selectedStudent.admission_number || selectedStudent.register_number)}</p>
+              <p class="font-body text-body-sm text-on-surface-variant">${escapeHtml(selectedStudent.class_name || selectedStudent.year)} • ${escapeHtml(selectedStudent.section)} • ${escapeHtml(selectedStudent.academic_year || selectedStudent.batch || '')}</p>
             </div>
           ` : '<p class="text-on-surface-variant">No student selected.</p>'}
         </div>
@@ -154,23 +166,33 @@ export async function renderAdminAttendancePage() {
 
     <!-- Live Session Attendance Log -->
     <section class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden shadow-sm">
-      <div class="p-4 border-b border-outline-variant flex items-center justify-between gap-4">
-        <h2 class="font-title text-title-lg text-on-surface">Session Attendance Log</h2>
-        <span id="att-session-count" class="font-body text-body-sm text-on-surface-variant">Loading session...</span>
+      <div class="p-4 border-b border-outline-variant flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-title text-title-lg text-on-surface">Session Attendance Log</h2>
+          <span id="att-session-count" class="font-body text-body-sm text-on-surface-variant">Loading session...</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="att-month-filter" type="month" aria-label="Filter by Month (overrides date)" class="rounded-DEFAULT border border-outline-variant px-2.5 py-1.5 font-body text-body-sm" title="Filter full month">
+          <a id="att-export-csv-btn" href="${api.reports.exportUrl({ category: 'attendance' })}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-DEFAULT border border-outline-variant text-primary font-label text-label-sm hover:bg-secondary-container">
+            <span class="material-symbols-outlined text-[16px]">download</span>
+            <span>CSV</span>
+          </a>
+        </div>
       </div>
       <div class="qs-table-scroll">
         <table class="w-full text-left border-collapse">
           <thead class="bg-surface-container-low border-b border-outline-variant">
             <tr>
               <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Student</th>
-              <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Register No.</th>
+              <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Admission / ID</th>
               <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Subject</th>
-              <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Time</th>
+              <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Date / Time</th>
               <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Status</th>
+              <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">Edit</th>
             </tr>
           </thead>
           <tbody id="att-session-tbody" class="divide-y divide-outline-variant">
-            <tr><td colspan="5" class="px-4 py-6 text-center text-on-surface-variant">Loading...</td></tr>
+            <tr><td colspan="6" class="px-4 py-6 text-center text-on-surface-variant">Loading...</td></tr>
           </tbody>
         </table>
       </div>
@@ -209,8 +231,8 @@ export async function renderAdminAttendancePage() {
         ${studentAvatarHtml(st.profile_photo, st.full_name, 'w-16 h-16', 'border border-outline-variant')}
         <div>
           <h3 class="font-title text-title-lg text-on-surface">${escapeHtml(st.full_name)}</h3>
-          <p class="font-mono text-mono-md text-primary">${escapeHtml(st.register_number)}</p>
-          <p class="font-body text-body-sm text-on-surface-variant">${escapeHtml(st.department)} • ${escapeHtml(st.year)} ${escapeHtml(st.section)}</p>
+          <p class="font-mono text-mono-md text-primary">${escapeHtml(st.admission_number || st.register_number)}</p>
+          <p class="font-body text-body-sm text-on-surface-variant">${escapeHtml(st.class_name || st.year)} • ${escapeHtml(st.section)} • ${escapeHtml(st.academic_year || st.batch || '')}</p>
         </div>
       `;
     }
@@ -233,7 +255,6 @@ export async function renderAdminAttendancePage() {
         updateStudentPreview(scanRes.student, scanRes.subject_attendance, scanRes.existing_record?.attendance_time);
         showToast('Attendance Already Recorded for this session.', 'warning');
       } else {
-        // Automatically mark Present on live QR scan
         const markRes = await api.attendance.mark({
           token: rawToken,
           subject_id: subjectId,
@@ -257,6 +278,10 @@ export async function renderAdminAttendancePage() {
 
   async function markSelectedManually(status) {
     const studentId = document.getElementById('att-student-manual-select').value;
+    if (!studentId) {
+      showToast('Select a student first.', 'warning');
+      return;
+    }
     const subjectId = document.getElementById('att-subject-select').value;
     const attDate = document.getElementById('att-date-input').value;
     try {
@@ -276,29 +301,85 @@ export async function renderAdminAttendancePage() {
     }
   }
 
+  function refreshManualStudentSelect() {
+    const clsVal = document.getElementById('att-class-select')?.value || 'All';
+    const secVal = document.getElementById('att-section-select')?.value || 'All';
+    const yrVal = document.getElementById('att-year-select')?.value || 'All';
+    const filtered = students.filter((s) =>
+      (clsVal === 'All' || (s.class_name || s.year) === clsVal)
+      && (secVal === 'All' || s.section === secVal)
+      && (yrVal === 'All' || (s.academic_year || s.batch) === yrVal)
+    );
+    const selEl = document.getElementById('att-student-manual-select');
+    if (selEl) {
+      const nextSt = filtered[0] || null;
+      selEl.innerHTML = buildStudentOptionsHtml(filtered, nextSt?.id);
+      if (nextSt) updateStudentPreview(nextSt);
+    }
+  }
+
   async function loadSessionLog() {
     const subjectId = document.getElementById('att-subject-select')?.value;
     const attDate = document.getElementById('att-date-input')?.value;
+    const monthVal = document.getElementById('att-month-filter')?.value;
+    const clsVal = document.getElementById('att-class-select')?.value || 'All';
+    const secVal = document.getElementById('att-section-select')?.value || 'All';
+    const yrVal = document.getElementById('att-year-select')?.value || 'All';
     const tbody = document.getElementById('att-session-tbody');
     const countEl = document.getElementById('att-session-count');
+    const csvEl = document.getElementById('att-export-csv-btn');
+    if (csvEl) {
+      csvEl.href = api.reports.exportUrl({
+        category: 'attendance',
+        class_name: clsVal,
+        section: secVal,
+        academic_year: yrVal,
+        subject_id: subjectId,
+      });
+    }
     if (!tbody) return;
     try {
-      const res = await api.attendance.list({ date: attDate, subject_id: subjectId });
+      const params = monthVal
+        ? { month: monthVal, subject_id: subjectId, class_name: clsVal, section: secVal, academic_year: yrVal }
+        : { date: attDate, subject_id: subjectId, class_name: clsVal, section: secVal, academic_year: yrVal };
+      const res = await api.attendance.list(params);
       const rows = res.attendance || [];
-      if (countEl) countEl.textContent = `${rows.length} record(s) on ${attDate}`;
+      if (countEl) countEl.textContent = monthVal ? `${rows.length} record(s) in ${monthVal}` : `${rows.length} record(s) on ${attDate}`;
       tbody.innerHTML = rows.length > 0
-        ? rows.map((r) => `
-          <tr>
-            <td class="px-4 py-3 font-body text-body-md text-on-surface">${escapeHtml(r.student_name)}</td>
-            <td class="px-4 py-3 font-mono text-mono-md text-primary">${escapeHtml(r.register_number)}</td>
-            <td class="px-4 py-3 font-body text-body-md text-on-surface-variant">${escapeHtml(r.subject_name)}</td>
-            <td class="px-4 py-3 font-mono text-mono-sm text-on-surface-variant">${escapeHtml(r.attendance_time)}</td>
-            <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full ${r.status === 'Present' ? 'bg-success-container text-on-success-container' : 'bg-error-container text-on-error-container'} font-label text-label-sm">${escapeHtml(r.status)}</span></td>
-          </tr>
-        `).join('')
-        : '<tr><td colspan="5" class="px-4 py-6 text-center font-body text-body-md text-on-surface-variant">No attendance marked for this date &amp; subject yet.</td></tr>';
+        ? rows.map((r) => {
+          const badgeCls = r.status === 'Present'
+            ? 'bg-success-container text-on-success-container'
+            : (r.status === 'Late' ? 'bg-warning-container text-on-warning-container' : 'bg-error-container text-on-error-container');
+          return `
+            <tr>
+              <td class="px-4 py-3 font-body text-body-md text-on-surface">${escapeHtml(r.student_name)}</td>
+              <td class="px-4 py-3 font-mono text-mono-md text-primary">${escapeHtml(r.register_number)}</td>
+              <td class="px-4 py-3 font-body text-body-md text-on-surface-variant">${escapeHtml(r.subject_name)}</td>
+              <td class="px-4 py-3 font-mono text-mono-sm text-on-surface-variant">${escapeHtml(r.attendance_date_display || '')} • ${escapeHtml(r.attendance_time)}</td>
+              <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full ${badgeCls} font-label text-label-sm">${escapeHtml(r.status)}</span></td>
+              <td class="px-4 py-3 text-right">
+                <select data-att-edit-id="${r.id}" aria-label="Edit status for ${escapeHtml(r.student_name)}" class="rounded-DEFAULT border border-outline-variant bg-surface-container-lowest px-2 py-1 font-label text-label-sm">
+                  ${['Present', 'Late', 'Absent'].map((opt) => `<option value="${opt}" ${r.status === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                </select>
+              </td>
+            </tr>
+          `;
+        }).join('')
+        : '<tr><td colspan="6" class="px-4 py-6 text-center font-body text-body-md text-on-surface-variant">No attendance marked for the selected filters yet.</td></tr>';
+
+      tbody.querySelectorAll('[data-att-edit-id]').forEach((sel) => {
+        sel.addEventListener('change', async () => {
+          try {
+            const up = await api.attendance.update(sel.dataset.attEditId, { status: sel.value });
+            showToast(up.message || 'Attendance updated.', 'success');
+            loadSessionLog();
+          } catch (err) {
+            showToast(err.message || 'Unable to update attendance.', 'error');
+          }
+        });
+      });
     } catch {
-      tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-error">Unable to load session log.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-6 text-center text-error">Unable to load session log.</td></tr>';
     }
   }
 
@@ -308,7 +389,22 @@ export async function renderAdminAttendancePage() {
     loadSessionLog();
   });
   document.getElementById('att-date-input')?.addEventListener('change', (e) => {
+    const mEl = document.getElementById('att-month-filter');
+    if (mEl) mEl.value = '';
     document.getElementById('att-detail-date').textContent = e.target.value;
+    loadSessionLog();
+  });
+  document.getElementById('att-month-filter')?.addEventListener('change', loadSessionLog);
+  document.getElementById('att-class-select')?.addEventListener('change', () => {
+    refreshManualStudentSelect();
+    loadSessionLog();
+  });
+  document.getElementById('att-section-select')?.addEventListener('change', () => {
+    refreshManualStudentSelect();
+    loadSessionLog();
+  });
+  document.getElementById('att-year-select')?.addEventListener('change', () => {
+    refreshManualStudentSelect();
     loadSessionLog();
   });
 
@@ -319,6 +415,10 @@ export async function renderAdminAttendancePage() {
 
   document.getElementById('att-mark-present-btn')?.addEventListener('click', async () => {
     await markSelectedManually('Present');
+    loadSessionLog();
+  });
+  document.getElementById('att-mark-late-btn')?.addEventListener('click', async () => {
+    await markSelectedManually('Late');
     loadSessionLog();
   });
   document.getElementById('att-mark-absent-btn')?.addEventListener('click', async () => {

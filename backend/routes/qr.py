@@ -114,6 +114,7 @@ def batch_generate():
 
 
 @qr_bp.get("/<int:qr_id>/image")
+@admin_required
 def serve_qr_image(qr_id):
     qr = db.session.get(QRCode, qr_id)
     if not qr:

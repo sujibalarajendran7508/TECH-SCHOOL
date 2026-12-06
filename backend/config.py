@@ -5,6 +5,8 @@ import tempfile
 from datetime import timedelta
 from pathlib import Path
 
+from sqlalchemy.pool import NullPool
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 IS_SERVERLESS = bool(
     os.environ.get("VERCEL")
@@ -68,11 +70,19 @@ def _default_public_app_url() -> str:
     return ""
 
 
+def _engine_options(db_uri: str) -> dict:
+    opts: dict = {"pool_pre_ping": True}
+    if IS_SERVERLESS and db_uri.startswith("postgresql"):
+        # Avoid exhausting managed PostgreSQL connection limits across concurrent serverless containers
+        opts["poolclass"] = NullPool
+    return opts
+
+
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY") or "dev-only-insecure-secret-change-in-production"
     SQLALCHEMY_DATABASE_URI = _normalize_database_url(os.environ.get("DATABASE_URL"))
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
+    SQLALCHEMY_ENGINE_OPTIONS = _engine_options(SQLALCHEMY_DATABASE_URI)
 
     # Session & cookie security
     SESSION_COOKIE_HTTPONLY = True

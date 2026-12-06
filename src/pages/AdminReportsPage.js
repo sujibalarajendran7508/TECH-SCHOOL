@@ -4,7 +4,7 @@ import { api, requireAdminSession } from '../utils/api.js';
 import { escapeHtml, loadingSkeletonHtml, showToast } from '../utils/ui.js';
 
 export async function renderAdminReportsPage() {
-  document.title = 'Central Reports — QR Smart Student';
+  document.title = 'School Reports — SRI SWAMY INTERNATIONAL SCHOOL';
   const admin = await requireAdminSession();
   if (!admin) return;
 
@@ -12,19 +12,24 @@ export async function renderAdminReportsPage() {
 
   let activeCategory = 'attendance';
   let periodFilter = 'Monthly';
-  let deptFilter = 'All';
+  let classFilter = 'All';
+  let sectionFilter = 'All';
+  let academicYearFilter = 'All';
+  let examFilter = 'All';
   let subjectFilter = '';
   let searchQ = '';
   let fromDate = '';
   let toDate = '';
 
-  app.innerHTML = renderAdminShell('/admin/reports', loadingSkeletonHtml('Generating report preview...'));
+  app.innerHTML = renderAdminShell('/admin/reports', loadingSkeletonHtml('Generating school report preview...'));
   bindAdminShellEvents();
 
   let subjects = [];
+  let schoolCfg = { classes: [], sections: [], academic_years: [], examinations: [] };
   try {
-    const subRes = await api.subjects.list();
+    const [subRes, cfgRes] = await Promise.all([api.subjects.list(), api.school.config()]);
     subjects = subRes.subjects || [];
+    schoolCfg = cfgRes || schoolCfg;
   } catch {
     subjects = [];
   }
@@ -34,7 +39,10 @@ export async function renderAdminReportsPage() {
       const params = {
         category: activeCategory,
         period: periodFilter,
-        department: deptFilter,
+        class_name: classFilter,
+        section: sectionFilter,
+        academic_year: academicYearFilter,
+        exam_name: examFilter,
         subject_id: subjectFilter,
         q: searchQ,
         from_date: fromDate,
@@ -51,23 +59,23 @@ export async function renderAdminReportsPage() {
             <tr>
               ${row.map((cell, idx) => {
                 if (idx === 0) return `<td class="px-4 py-3.5 font-mono text-mono-md text-primary">${escapeHtml(cell)}</td>`;
-                if (cell === 'Good Standing' || cell === 'Issued' || cell === 'Active') {
+                if (cell === 'Good Standing' || cell === 'Issued' || cell === 'Active' || cell === 'Pass') {
                   return `<td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">${escapeHtml(cell)}</span></td>`;
                 }
-                if (cell === 'Low Attendance' || cell === 'Pending') {
+                if (cell === 'Low Attendance' || cell === 'Pending' || cell === 'Needs Improvement') {
                   return `<td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">${escapeHtml(cell)}</span></td>`;
                 }
                 return `<td class="px-4 py-3.5 font-body text-body-md text-on-surface">${escapeHtml(cell)}</td>`;
               }).join('')}
             </tr>
           `).join('')
-        : '<tr><td colspan="6" class="px-4 py-8 text-center font-body text-body-md text-on-surface-variant">No database records match the selected filters.</td></tr>';
+        : '<tr><td colspan="10" class="px-4 py-8 text-center font-body text-body-md text-on-surface-variant">No school database records match the selected filters.</td></tr>';
 
       const content = `
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 class="font-headline text-headline-lg text-on-surface">Central Reports</h1>
-            <p class="font-body text-body-md text-on-surface-variant mt-0.5">Live student, attendance, and academic performance reports from the central database.</p>
+            <h1 class="font-headline text-headline-lg text-on-surface">Central School Reports</h1>
+            <p class="font-body text-body-md text-on-surface-variant mt-0.5">SRI SWAMY INTERNATIONAL SCHOOL • Live student, attendance, and examination reports.</p>
           </div>
           <div class="flex flex-wrap items-center gap-3 no-print">
             <button type="button" id="btn-export-report" class="qs-btn qs-btn-secondary">
@@ -81,15 +89,15 @@ export async function renderAdminReportsPage() {
           </div>
         </div>
 
-        <!-- 3 Report Categories -->
+        <!-- 3 School Report Categories -->
         <section class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md no-print">
           <article class="bg-surface-container-lowest border ${activeCategory === 'student' ? 'border-primary ring-1 ring-primary/20' : 'border-outline-variant'} rounded-md p-5 shadow-sm flex flex-col justify-between gap-4">
             <div>
               <div class="flex items-center justify-between gap-2">
-                <h2 class="font-title text-title-lg text-on-surface">Student Reports</h2>
+                <h2 class="font-title text-title-lg text-on-surface">Student Roster Reports</h2>
                 <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">groups</span>
               </div>
-              <p class="font-body text-body-sm text-on-surface-variant mt-1">Complete student list, department-wise roster, and active QR status.</p>
+              <p class="font-body text-body-sm text-on-surface-variant mt-1">Class-wise &amp; section-wise student roster, admission details, and active QR status.</p>
             </div>
             <div class="flex items-center gap-2 pt-3 border-t border-outline-variant">
               <button type="button" data-view-report="student" class="px-3 py-1.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md hover:bg-primary-container">View Report</button>
@@ -103,7 +111,7 @@ export async function renderAdminReportsPage() {
                 <h2 class="font-title text-title-lg text-on-surface">Attendance Reports</h2>
                 <span class="material-symbols-outlined text-tertiary text-[20px]" aria-hidden="true">fact_check</span>
               </div>
-              <p class="font-body text-body-sm text-on-surface-variant mt-1">Daily, weekly, monthly, subject-wise, and low-attendance alerts.</p>
+              <p class="font-body text-body-sm text-on-surface-variant mt-1">Daily, weekly, monthly, subject-wise, and low-attendance alerts by Class &amp; Section.</p>
             </div>
             <div class="flex items-center gap-2 pt-3 border-t border-outline-variant">
               <button type="button" data-view-report="attendance" class="px-3 py-1.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md hover:bg-primary-container">View Report</button>
@@ -114,10 +122,10 @@ export async function renderAdminReportsPage() {
           <article class="bg-surface-container-lowest border ${activeCategory === 'academic' ? 'border-primary ring-1 ring-primary/20' : 'border-outline-variant'} rounded-md p-5 shadow-sm flex flex-col justify-between gap-4">
             <div>
               <div class="flex items-center justify-between gap-2">
-                <h2 class="font-title text-title-lg text-on-surface">Academic Reports</h2>
+                <h2 class="font-title text-title-lg text-on-surface">Examination Reports</h2>
                 <span class="material-symbols-outlined text-secondary text-[20px]" aria-hidden="true">analytics</span>
               </div>
-              <p class="font-body text-body-sm text-on-surface-variant mt-1">Subject performance, semester results, and student progress sheets.</p>
+              <p class="font-body text-body-sm text-on-surface-variant mt-1">Subject marks, examination percentages, school grades, and pass status sheets.</p>
             </div>
             <div class="flex items-center gap-2 pt-3 border-t border-outline-variant">
               <button type="button" data-view-report="academic" class="px-3 py-1.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md hover:bg-primary-container">View Report</button>
@@ -134,12 +142,28 @@ export async function renderAdminReportsPage() {
               <span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-mono text-mono-sm">${(report.rows || []).length} rows</span>
             </div>
             <div class="flex flex-wrap items-center gap-2 no-print">
-              <input id="rep-search" type="search" value="${escapeHtml(searchQ)}" placeholder="Search student..." class="rounded-DEFAULT border border-outline-variant px-3 py-1.5 font-body text-body-sm">
+              <input id="rep-search" type="search" value="${escapeHtml(searchQ)}" placeholder="Search student or admission..." class="rounded-DEFAULT border border-outline-variant px-3 py-1.5 font-body text-body-sm">
+              <select id="report-class-select" aria-label="Class" class="rounded-DEFAULT border border-outline-variant px-3 py-1.5 font-body text-body-sm">
+                <option value="All">All Classes</option>
+                ${(schoolCfg.classes || []).map((c) => `<option value="${escapeHtml(c)}" ${classFilter === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+              </select>
+              <select id="report-section-select" aria-label="Section" class="rounded-DEFAULT border border-outline-variant px-3 py-1.5 font-body text-body-sm">
+                <option value="All">All Sections</option>
+                ${(schoolCfg.sections || []).map((s) => `<option value="${escapeHtml(s)}" ${sectionFilter === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
+              </select>
+              <select id="report-year-select" aria-label="Academic Year" class="rounded-DEFAULT border border-outline-variant px-3 py-1.5 font-body text-body-sm">
+                <option value="All">All Academic Years</option>
+                ${(schoolCfg.academic_years || []).map((y) => `<option value="${escapeHtml(y)}" ${academicYearFilter === y ? 'selected' : ''}>${escapeHtml(y)}</option>`).join('')}
+              </select>
+              <select id="report-exam-select" aria-label="Examination" class="rounded-DEFAULT border border-outline-variant px-3 py-1.5 font-body text-body-sm">
+                <option value="All">All Examinations</option>
+                ${(schoolCfg.examinations || []).map((ex) => {
+                  const exName = ex.exam_name || ex.name || '';
+                  return `<option value="${escapeHtml(exName)}" ${examFilter === exName ? 'selected' : ''}>${escapeHtml(exName)}</option>`;
+                }).join('')}
+              </select>
               <select id="report-period-select" aria-label="Period" class="rounded-DEFAULT border border-outline-variant px-3 py-1.5 font-body text-body-sm">
                 ${['Monthly', 'Weekly', 'Daily', 'Low Attendance (<75%)'].map((p) => `<option ${periodFilter === p ? 'selected' : ''}>${p}</option>`).join('')}
-              </select>
-              <select id="report-dept-select" aria-label="Department" class="rounded-DEFAULT border border-outline-variant px-3 py-1.5 font-body text-body-sm">
-                ${['All', 'Science', 'Computer Science', 'General', 'Humanities'].map((d) => `<option ${deptFilter === d ? 'selected' : ''}>${d}</option>`).join('')}
               </select>
               <select id="report-sub-select" aria-label="Subject" class="rounded-DEFAULT border border-outline-variant px-3 py-1.5 font-body text-body-sm">
                 <option value="">All Subjects</option>
@@ -169,14 +193,17 @@ export async function renderAdminReportsPage() {
         const url = api.reports.exportUrl({
           category: cat,
           period: periodFilter,
-          department: deptFilter,
+          class_name: classFilter,
+          section: sectionFilter,
+          academic_year: academicYearFilter,
+          exam_name: examFilter,
           subject_id: subjectFilter,
           q: searchQ,
           from_date: fromDate,
           to_date: toDate,
         });
         window.location.href = url;
-        showToast('Downloading CSV report from database...', 'success');
+        showToast('Downloading school CSV report...', 'success');
       };
 
       document.getElementById('btn-export-report')?.addEventListener('click', () => triggerCsv(activeCategory));
@@ -195,12 +222,24 @@ export async function renderAdminReportsPage() {
         clearTimeout(window.__repTimer);
         window.__repTimer = setTimeout(loadAndRender, 220);
       });
-      document.getElementById('report-period-select')?.addEventListener('change', (e) => {
-        periodFilter = e.target.value;
+      document.getElementById('report-class-select')?.addEventListener('change', (e) => {
+        classFilter = e.target.value;
         loadAndRender();
       });
-      document.getElementById('report-dept-select')?.addEventListener('change', (e) => {
-        deptFilter = e.target.value;
+      document.getElementById('report-section-select')?.addEventListener('change', (e) => {
+        sectionFilter = e.target.value;
+        loadAndRender();
+      });
+      document.getElementById('report-year-select')?.addEventListener('change', (e) => {
+        academicYearFilter = e.target.value;
+        loadAndRender();
+      });
+      document.getElementById('report-exam-select')?.addEventListener('change', (e) => {
+        examFilter = e.target.value;
+        loadAndRender();
+      });
+      document.getElementById('report-period-select')?.addEventListener('change', (e) => {
+        periodFilter = e.target.value;
         loadAndRender();
       });
       document.getElementById('report-sub-select')?.addEventListener('change', (e) => {

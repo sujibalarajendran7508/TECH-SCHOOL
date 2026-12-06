@@ -4,30 +4,54 @@ import { api, requireAdminSession } from '../utils/api.js';
 import { closeModal, escapeHtml, loadingSkeletonHtml, openModal, showToast, studentAvatarHtml } from '../utils/ui.js';
 
 export async function renderAdminStudentsPage() {
-  document.title = 'Student Management — QR Smart Student';
+  document.title = 'Student Management — SRI SWAMY INTERNATIONAL SCHOOL';
   const admin = await requireAdminSession();
   if (!admin) return;
 
   const app = document.getElementById('app');
 
+  let schoolCfg = { classes: [], sections: [], academic_years: [] };
+  try {
+    schoolCfg = await api.school.config();
+  } catch {
+    schoolCfg = {
+      classes: ['LKG', 'UKG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12'],
+      sections: ['Section A', 'Section B', 'Section C'],
+      academic_years: ['2025–26', '2026–27', '2027–28'],
+    };
+  }
+
   let searchQuery = window.__pendingStudentSearch || '';
   window.__pendingStudentSearch = '';
-  let departmentFilter = 'All Departments';
-  let yearFilter = 'All Years';
-  let semesterFilter = 'All Semesters';
+  let classFilter = 'All Classes';
   let sectionFilter = 'All Sections';
+  let academicYearFilter = 'All Years';
+  let statusFilter = 'Active';
   let sortBy = 'name_asc';
   let page = 1;
   const perPage = 10;
+
+  const buildExportUrl = () => api.reports.exportUrl({
+    category: 'student',
+    class_name: classFilter.startsWith('All') ? 'All' : classFilter,
+    section: sectionFilter.startsWith('All') ? 'All' : sectionFilter,
+    academic_year: academicYearFilter.startsWith('All') ? 'All' : academicYearFilter,
+    status: statusFilter,
+    q: searchQuery,
+  });
 
   const content = `
     <!-- Page Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
         <h1 class="font-headline text-headline-lg text-on-surface">Student Management</h1>
-        <p class="font-body text-body-md text-on-surface-variant mt-0.5">Search, filter, update, and manage QR identity records for all enrolled students.</p>
+        <p class="font-body text-body-md text-on-surface-variant mt-0.5">Search, filter by Class &amp; Section, edit, archive, and manage QR IDs for SRI SWAMY INTERNATIONAL SCHOOL.</p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
+        <a id="students-export-csv-btn" href="${buildExportUrl()}" class="qs-btn qs-btn-secondary">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+          <span>Export CSV</span>
+        </a>
         <a href="/admin/qr-management" class="qs-btn qs-btn-secondary">
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">qr_code_2</span>
           <span>Generate QR</span>
@@ -39,51 +63,41 @@ export async function renderAdminStudentsPage() {
       </div>
     </div>
 
-    <!-- Search & Filter Bar -->
+    <!-- Search & School Filter Bar -->
     <section class="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
       <div class="lg:col-span-4 relative flex items-center">
         <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">search</span>
-        <input id="students-search-input" type="search" value="${escapeHtml(searchQuery)}" placeholder="Search by name or register no..." aria-label="Search students" class="qs-input pl-9 pr-3 py-2 font-body text-body-md">
+        <input id="students-search-input" type="search" value="${escapeHtml(searchQuery)}" placeholder="Search by name, admission or ID..." aria-label="Search students" class="qs-input pl-9 pr-3 py-2 font-body text-body-md">
       </div>
-      <select id="students-dept-filter" aria-label="Filter by Department" class="lg:col-span-2 rounded-DEFAULT border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface">
-        <option>All Departments</option>
-        <option>Science</option>
-        <option>Computer Science</option>
-        <option>Commerce</option>
-        <option>General</option>
-        <option>Humanities</option>
+      <select id="students-year-filter" aria-label="Filter by Class" class="lg:col-span-2 rounded-DEFAULT border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface">
+        <option value="All Classes">All Classes</option>
+        ${(schoolCfg.classes || []).map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
       </select>
-      <select id="students-year-filter" aria-label="Filter by Year" class="lg:col-span-2 rounded-DEFAULT border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface">
-        <option>All Years</option>
-        <option>Grade 9</option>
-        <option>Grade 10</option>
-        <option>Grade 11</option>
-        <option>Grade 12</option>
+      <select id="students-section-filter" aria-label="Filter by Section" class="lg:col-span-2 rounded-DEFAULT border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface">
+        <option value="All Sections">All Sections</option>
+        ${(schoolCfg.sections || []).map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
       </select>
-      <select id="students-sem-filter" aria-label="Filter by Semester" class="lg:col-span-1 rounded-DEFAULT border border-outline-variant bg-surface-container-lowest px-2.5 py-2 font-body text-body-sm text-on-surface">
-        <option>All Semesters</option>
-        <option>Term 1</option>
-        <option>Term 2</option>
-        <option>Semester 1</option>
-        <option>Semester 2</option>
+      <select id="students-batch-filter" aria-label="Filter by Academic Year" class="lg:col-span-2 rounded-DEFAULT border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface">
+        <option value="All Years">All Academic Years</option>
+        ${(schoolCfg.academic_years || []).map((y) => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join('')}
       </select>
-      <select id="students-section-filter" aria-label="Filter by Section" class="lg:col-span-1 rounded-DEFAULT border border-outline-variant bg-surface-container-lowest px-2.5 py-2 font-body text-body-sm text-on-surface">
-        <option>All Sections</option>
-        <option>Section A</option>
-        <option>Section B</option>
-        <option>Section C</option>
+      <select id="students-status-filter" aria-label="Filter by Status" class="lg:col-span-1 rounded-DEFAULT border border-outline-variant bg-surface-container-lowest px-2.5 py-2 font-body text-body-sm text-on-surface">
+        <option value="Active">Active</option>
+        <option value="Inactive">Inactive</option>
+        <option value="Archived">Archived</option>
+        <option value="All">All Status</option>
       </select>
-      <select id="students-sort-select" aria-label="Sort students" class="lg:col-span-2 rounded-DEFAULT border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-md text-on-surface">
-        <option value="name_asc">Sort: Name (A–Z)</option>
-        <option value="reg_asc">Sort: Register No.</option>
-        <option value="qr_status">Sort: QR Status</option>
-        <option value="newest">Sort: Newest</option>
+      <select id="students-sort-select" aria-label="Sort students" class="lg:col-span-1 rounded-DEFAULT border border-outline-variant bg-surface-container-lowest px-2.5 py-2 font-body text-body-sm text-on-surface">
+        <option value="name_asc">Name (A–Z)</option>
+        <option value="reg_asc">Student ID</option>
+        <option value="qr_status">QR Status</option>
+        <option value="newest">Newest</option>
       </select>
     </section>
 
     <!-- Student Table -->
     <section id="students-table-card" class="bg-surface-container-lowest border border-outline-variant rounded-md overflow-hidden shadow-sm">
-      ${loadingSkeletonHtml('Loading students from central database...')}
+      ${loadingSkeletonHtml('Loading students from central school database...')}
     </section>
   `;
 
@@ -94,13 +108,16 @@ export async function renderAdminStudentsPage() {
     const container = document.getElementById('students-table-card');
     if (!container) return;
 
+    const exportBtn = document.getElementById('students-export-csv-btn');
+    if (exportBtn) exportBtn.href = buildExportUrl();
+
     try {
       const res = await api.students.list({
         q: searchQuery,
-        department: departmentFilter,
-        year: yearFilter,
-        semester: semesterFilter,
+        class_name: classFilter,
         section: sectionFilter,
+        academic_year: academicYearFilter,
+        status: statusFilter,
         sort: sortBy,
         page,
         per_page: perPage,
@@ -114,7 +131,7 @@ export async function renderAdminStudentsPage() {
               <span class="material-symbols-outlined text-[24px]">groups</span>
             </span>
             <h2 class="font-title text-title-lg text-on-surface">No Students Found</h2>
-            <p class="font-body text-body-md text-on-surface-variant">No active student records match your current search or filter criteria.</p>
+            <p class="font-body text-body-md text-on-surface-variant">No student records match your current search or filter criteria.</p>
             <div class="flex flex-wrap items-center gap-3 mt-1">
               <button type="button" id="reset-student-filters" class="px-4 py-2 rounded-DEFAULT border border-outline-variant text-on-surface font-label text-label-md hover:bg-surface-container-low">Reset Filters</button>
               <a href="/admin/students/add" class="px-4 py-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-md">+ Add Student</a>
@@ -123,16 +140,16 @@ export async function renderAdminStudentsPage() {
         `;
         document.getElementById('reset-student-filters')?.addEventListener('click', () => {
           searchQuery = '';
-          departmentFilter = 'All Departments';
-          yearFilter = 'All Years';
-          semesterFilter = 'All Semesters';
+          classFilter = 'All Classes';
           sectionFilter = 'All Sections';
+          academicYearFilter = 'All Years';
+          statusFilter = 'Active';
           page = 1;
           document.getElementById('students-search-input').value = '';
-          document.getElementById('students-dept-filter').value = 'All Departments';
-          document.getElementById('students-year-filter').value = 'All Years';
-          document.getElementById('students-sem-filter').value = 'All Semesters';
+          document.getElementById('students-year-filter').value = 'All Classes';
           document.getElementById('students-section-filter').value = 'All Sections';
+          document.getElementById('students-batch-filter').value = 'All Years';
+          document.getElementById('students-status-filter').value = 'Active';
           fetchAndRenderTable();
         });
         return;
@@ -144,24 +161,31 @@ export async function renderAdminStudentsPage() {
           : (s.qr_status === 'Revoked'
             ? '<span class="px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm">Revoked</span>'
             : '<span class="px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">Pending</span>');
+        const statusCls = s.student_status === 'Active'
+          ? 'bg-success-container text-on-success-container'
+          : (s.student_status === 'Archived' ? 'bg-surface-container-high text-on-surface-variant' : 'bg-warning-container text-on-warning-container');
+        const actionToggle = s.student_status === 'Active'
+          ? `<button type="button" data-delete-id="${s.id}" data-delete-name="${escapeHtml(s.full_name)}" data-delete-reg="${escapeHtml(s.register_number)}" class="text-error font-label text-label-md hover:underline">Manage</button>`
+          : `<button type="button" data-activate-id="${s.id}" data-activate-name="${escapeHtml(s.full_name)}" class="text-success font-label text-label-md hover:underline">Activate</button>`;
+        const teacherSub = s.class_teacher ? `Class Teacher: ${s.class_teacher}` : (s.academic_year || s.batch || '');
         return `
           <tr class="hover:bg-surface-container-low/50">
             <td class="px-4 py-3.5 flex items-center gap-3">
               ${studentAvatarHtml(s.profile_photo, s.full_name, 'w-9 h-9')}
               <div>
                 <p class="font-body text-body-md text-on-surface">${escapeHtml(s.full_name)}</p>
-                <p class="font-body text-body-sm text-on-surface-variant">${escapeHtml(s.department)}</p>
+                <p class="font-body text-body-sm text-on-surface-variant">${escapeHtml(teacherSub)}</p>
               </div>
             </td>
-            <td class="px-4 py-3.5 font-mono text-mono-md text-primary">${escapeHtml(s.register_number)}</td>
-            <td class="px-4 py-3.5 font-body text-body-md text-on-surface-variant">${escapeHtml(s.year)}</td>
+            <td class="px-4 py-3.5 font-mono text-mono-md text-primary">${escapeHtml(s.admission_number || s.register_number)}</td>
+            <td class="px-4 py-3.5 font-body text-body-md text-on-surface-variant">${escapeHtml(s.class_name || s.year)}</td>
             <td class="px-4 py-3.5 font-body text-body-md text-on-surface-variant">${escapeHtml(s.section_short)}</td>
-            <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">${escapeHtml(s.student_status)}</span></td>
+            <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full ${statusCls} font-label text-label-sm">${escapeHtml(s.student_status)}</span></td>
             <td class="px-4 py-3.5">${qrBadge}</td>
             <td class="px-4 py-3.5 text-right space-x-2 whitespace-nowrap">
               <a href="/admin/students/${encodeURIComponent(s.register_number)}" class="text-primary font-label text-label-md hover:underline">View</a>
               <a href="/admin/students/edit/${encodeURIComponent(s.register_number)}" class="text-on-surface-variant font-label text-label-md hover:text-on-surface">Edit</a>
-              <button type="button" data-delete-id="${s.id}" data-delete-name="${escapeHtml(s.full_name)}" data-delete-reg="${escapeHtml(s.register_number)}" class="text-error font-label text-label-md hover:underline">Delete</button>
+              ${actionToggle}
             </td>
           </tr>
         `;
@@ -183,8 +207,8 @@ export async function renderAdminStudentsPage() {
             <thead class="bg-surface-container-low border-b border-outline-variant">
               <tr>
                 <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Student</th>
-                <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Register No.</th>
-                <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Year</th>
+                <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Admission / ID</th>
+                <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Class</th>
                 <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Section</th>
                 <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Status</th>
                 <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">QR Status</th>
@@ -212,6 +236,18 @@ export async function renderAdminStudentsPage() {
         }
       });
 
+      container.querySelectorAll('[data-activate-id]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          try {
+            await api.students.update(btn.dataset.activateId, { student_status: 'Active' });
+            showToast(`Reactivated ${btn.dataset.activateName}.`, 'success');
+            fetchAndRenderTable();
+          } catch (err) {
+            showToast(err.message || 'Unable to reactivate student.', 'error');
+          }
+        });
+      });
+
       container.querySelectorAll('[data-delete-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const id = btn.dataset.deleteId;
@@ -220,22 +256,33 @@ export async function renderAdminStudentsPage() {
 
           openModal(`
             <header class="pb-2">
-              <h2 class="font-title text-title-lg text-on-surface">Deactivate Student?</h2>
+              <h2 class="font-title text-title-lg text-on-surface">Deactivate or Archive Student?</h2>
             </header>
             <div class="pb-5">
               <p class="font-body text-body-md text-on-surface-variant">
-                Deactivate <span class="font-label text-on-surface">${escapeHtml(name)}</span> (<span class="font-mono text-mono-sm text-primary">${escapeHtml(reg)}</span>)? Their active QR will be revoked while preserving historical attendance and marks records safely.
+                Update status for <span class="font-label text-on-surface">${escapeHtml(name)}</span> (<span class="font-mono text-mono-sm text-primary">${escapeHtml(reg)}</span>)? Active QR tokens will be revoked while all attendance and marks history remain safely preserved.
               </p>
             </div>
-            <footer class="flex items-center justify-end gap-3">
-              <button type="button" data-modal-close class="px-4 py-2 rounded-DEFAULT border border-outline-variant text-on-surface font-label text-label-lg hover:bg-surface-container-low">Cancel</button>
-              <button type="button" id="confirm-delete-student-btn" class="px-4 py-2 rounded-DEFAULT bg-error text-on-error font-label text-label-lg hover:opacity-90">Deactivate</button>
+            <footer class="flex flex-wrap items-center justify-end gap-2.5">
+              <button type="button" data-modal-close class="px-4 py-2 rounded-DEFAULT border border-outline-variant text-on-surface font-label text-label-md hover:bg-surface-container-low">Cancel</button>
+              <button type="button" id="confirm-archive-student-btn" class="px-4 py-2 rounded-DEFAULT bg-warning-container text-on-warning-container font-label text-label-md hover:opacity-90">Archive</button>
+              <button type="button" id="confirm-delete-student-btn" class="px-4 py-2 rounded-DEFAULT bg-error text-on-error font-label text-label-md hover:opacity-90">Deactivate</button>
             </footer>
-          `, { maxWidthClass: 'max-w-sm' });
+          `, { maxWidthClass: 'max-w-md' });
 
+          document.getElementById('confirm-archive-student-btn')?.addEventListener('click', async () => {
+            try {
+              await api.students.delete(id, 'Archived');
+              closeModal();
+              showToast(`Student ${name} (${reg}) archived.`, 'success');
+              fetchAndRenderTable();
+            } catch (err) {
+              showToast(err.message || 'Unable to archive student.', 'error');
+            }
+          });
           document.getElementById('confirm-delete-student-btn')?.addEventListener('click', async () => {
             try {
-              await api.students.delete(id);
+              await api.students.delete(id, 'Inactive');
               closeModal();
               showToast(`Student ${name} (${reg}) deactivated.`, 'success');
               fetchAndRenderTable();
@@ -257,23 +304,23 @@ export async function renderAdminStudentsPage() {
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(fetchAndRenderTable, 180);
   });
-  document.getElementById('students-dept-filter')?.addEventListener('change', (e) => {
-    departmentFilter = e.target.value;
-    page = 1;
-    fetchAndRenderTable();
-  });
   document.getElementById('students-year-filter')?.addEventListener('change', (e) => {
-    yearFilter = e.target.value;
-    page = 1;
-    fetchAndRenderTable();
-  });
-  document.getElementById('students-sem-filter')?.addEventListener('change', (e) => {
-    semesterFilter = e.target.value;
+    classFilter = e.target.value;
     page = 1;
     fetchAndRenderTable();
   });
   document.getElementById('students-section-filter')?.addEventListener('change', (e) => {
     sectionFilter = e.target.value;
+    page = 1;
+    fetchAndRenderTable();
+  });
+  document.getElementById('students-batch-filter')?.addEventListener('change', (e) => {
+    academicYearFilter = e.target.value;
+    page = 1;
+    fetchAndRenderTable();
+  });
+  document.getElementById('students-status-filter')?.addEventListener('change', (e) => {
+    statusFilter = e.target.value;
     page = 1;
     fetchAndRenderTable();
   });

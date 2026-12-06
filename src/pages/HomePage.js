@@ -5,7 +5,7 @@ const HERO_STUDENT_PHOTO = 'https://lh3.googleusercontent.com/aida/ALJJyrC170bdU
 
 export function renderHomePage({ path }) {
   const app = document.getElementById('app');
-  document.title = 'QR Smart Student — One Scan. Complete Student Information.';
+  document.title = 'SRI SWAMY INTERNATIONAL SCHOOL — One Scan. Complete Student Information.';
 
   const navItems = [
     { href: '/', label: 'Home' },
@@ -52,9 +52,9 @@ export function renderHomePage({ path }) {
       href: '/student/academics',
       icon: 'analytics',
       iconCls: 'bg-secondary-container text-secondary',
-      title: 'Academic Records',
-      desc: 'Track unit test marks, homework submissions, semester grades, and subject-wise performance trends in one unified ledger.',
-      cta: 'View Academics',
+      title: 'Examination & Marks',
+      desc: 'Track Unit Test, Quarterly, Half-Yearly, and Annual examination marks, percentages, and school grades in one unified ledger.',
+      cta: 'View Exam Results',
     },
     {
       href: '/student/profile',
@@ -69,7 +69,7 @@ export function renderHomePage({ path }) {
       icon: 'manage_accounts',
       iconCls: 'bg-secondary-container text-primary',
       title: 'Admin Management',
-      desc: 'Role-protected office portal for registering students, updating records, regenerating lost QR cards, and printing portrait or landscape ID badges.',
+      desc: 'Role-protected school office portal for student admissions, updating records, regenerating lost QR cards, and printing portrait or landscape ID cards.',
       cta: 'Open Admin Portal',
     },
     {
@@ -77,7 +77,7 @@ export function renderHomePage({ path }) {
       icon: 'summarize',
       iconCls: 'bg-success-container text-on-success-container',
       title: 'Digital Reports',
-      desc: 'Generate daily, weekly, monthly, and department-wise attendance and academic performance reports ready for CSV export or printing.',
+      desc: 'Generate daily, weekly, monthly, class-wise, and section-wise attendance and examination reports ready for CSV export or printing.',
       cta: 'Open Reports',
     },
   ];
@@ -102,13 +102,13 @@ export function renderHomePage({ path }) {
     <div class="bg-surface text-on-surface font-body min-h-screen flex flex-col page-enter">
       <!-- Global Public Header -->
       <header class="sticky top-0 z-30 bg-surface-container-lowest/95 backdrop-blur-sm border-b border-outline-variant">
-        <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-xl h-16 flex items-center justify-between gap-gutter-md">
-          <div class="flex items-center gap-2.5 shrink-0">
-            <button type="button" id="home-mobile-menu-btn" aria-label="Open navigation menu" aria-expanded="false" class="lg:hidden w-10 h-10 rounded-DEFAULT border border-outline-variant text-on-surface flex items-center justify-center hover:bg-surface-container-low">
+        <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg xl:px-gutter-xl h-16 flex items-center justify-between gap-3 xl:gap-gutter-md">
+          <div class="flex items-center gap-2.5 min-w-0 shrink">
+            <button type="button" id="home-mobile-menu-btn" aria-label="Open navigation menu" aria-expanded="false" class="lg:hidden w-10 h-10 rounded-DEFAULT border border-outline-variant text-on-surface flex items-center justify-center hover:bg-surface-container-low shrink-0">
               <span class="material-symbols-outlined text-[20px]">menu</span>
             </button>
-            <a href="/" class="flex items-center gap-3 shrink-0">
-              <span class="w-10 h-10 rounded-DEFAULT bg-primary text-on-primary flex items-center justify-center shadow-sm">
+            <a href="/" class="flex items-center gap-2.5 min-w-0 shrink">
+              <span class="w-10 h-10 rounded-DEFAULT bg-primary text-on-primary flex items-center justify-center shadow-sm shrink-0">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <rect x="3" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2"></rect>
                   <rect x="14" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2"></rect>
@@ -116,14 +116,14 @@ export function renderHomePage({ path }) {
                   <path d="M14 14h3v3h-3v-3zm4 4h3v3h-3v-3zm-4 3h3v-2m4-5h-2" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
                 </svg>
               </span>
-              <div class="flex flex-col">
-                <span class="font-headline text-title-md text-on-surface tracking-tight leading-none whitespace-nowrap">QR SMART STUDENT</span>
-                <span class="hidden sm:block font-body text-body-sm text-on-surface-variant leading-none mt-1">Northbridge School</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-headline text-title-sm sm:text-title-md lg:text-label-lg xl:text-title-md text-on-surface tracking-tight leading-tight truncate max-w-[185px] sm:max-w-[260px] lg:max-w-[220px] xl:max-w-[330px]" title="SRI SWAMY INTERNATIONAL SCHOOL">SRI SWAMY INTERNATIONAL SCHOOL</span>
+                <span class="hidden sm:block font-body text-body-sm text-primary leading-none mt-1 truncate max-w-[240px] lg:max-w-[220px] xl:max-w-none">One Scan. Complete Student Information.</span>
               </div>
             </a>
           </div>
 
-          <nav aria-label="Public navigation" class="hidden lg:flex items-center gap-6">
+          <nav aria-label="Public navigation" class="hidden lg:flex items-center gap-3.5 xl:gap-6 shrink-0">
             ${desktopNavHtml}
           </nav>
 
@@ -156,11 +156,11 @@ export function renderHomePage({ path }) {
               </div>
 
               <h1 class="font-display text-display-lg-mobile lg:text-display-lg text-on-surface text-balance">
-                Smart Student Management Through One Scan
+                SRI SWAMY INTERNATIONAL SCHOOL Smart Student System
               </h1>
 
               <p class="font-body text-body-lg text-on-surface-variant max-w-prose text-pretty">
-                Identify students, manage attendance, track academic performance, and access verified student information through a secure QR-based institutional platform.
+                Identify school students, manage daily attendance, track examination marks &amp; homework, and provide instant verified student information through one secure QR scan.
               </p>
 
               <div class="flex flex-wrap items-center gap-3.5 pt-1">
@@ -176,8 +176,8 @@ export function renderHomePage({ path }) {
 
               <div class="grid grid-cols-3 gap-4 pt-5 border-t border-outline-variant">
                 <div>
-                  <p class="font-headline text-headline-md text-primary tabular-nums">2,480+</p>
-                  <p class="font-body text-body-sm text-on-surface-variant">Active QR IDs</p>
+                  <p class="font-headline text-headline-md text-primary tabular-nums">LKG–12</p>
+                  <p class="font-body text-body-sm text-on-surface-variant">School Classes</p>
                 </div>
                 <div>
                   <p class="font-headline text-headline-md text-primary tabular-nums">100%</p>
@@ -194,28 +194,28 @@ export function renderHomePage({ path }) {
             <div class="lg:col-span-6 flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center justify-center gap-4 lg:gap-5">
               <!-- Physical Student Identity Card -->
               <a href="/student/scan" class="w-full max-w-[290px] bg-surface-container-lowest border border-outline-variant rounded-lg shadow-md overflow-hidden hover:border-primary hover:shadow-lg transition-all duration-state-change block">
-                <div class="bg-primary text-on-primary px-5 py-3.5 flex items-center justify-between">
-                  <div>
-                    <p class="font-headline text-title-md leading-tight">NORTHBRIDGE</p>
-                    <p class="font-label text-label-sm opacity-90">STUDENT IDENTITY CARD</p>
+                <div class="bg-primary text-on-primary px-5 py-3.5 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="font-headline text-label-md leading-tight tracking-wide truncate">SRI SWAMY INTERNATIONAL SCHOOL</p>
+                    <p class="font-label text-[11px] opacity-90 mt-0.5">STUDENT IDENTITY CARD</p>
                   </div>
-                  <span class="material-symbols-outlined text-[22px]" aria-hidden="true">school</span>
+                  <span class="material-symbols-outlined text-[22px] shrink-0" aria-hidden="true">school</span>
                 </div>
                 <div class="p-5 flex flex-col items-center text-center gap-3">
                   <img src="${HERO_STUDENT_PHOTO}" alt="Student portrait of Ananya Krishnan" class="w-20 h-20 rounded-full object-cover border-2 border-secondary-container">
                   <div>
                     <h2 class="font-title text-title-lg text-on-surface">Ananya Krishnan</h2>
-                    <p class="font-mono text-mono-md text-primary mt-0.5">NPS-10A-042</p>
-                    <p class="font-body text-body-sm text-on-surface-variant mt-1">Grade 10 • Section A</p>
+                    <p class="font-mono text-mono-md text-primary mt-0.5">SSIS-10A-042</p>
+                    <p class="font-body text-body-sm text-on-surface-variant mt-1">Class 10 • Section A</p>
                   </div>
                   <div class="w-full pt-3 border-t border-outline-variant flex items-center justify-between gap-3">
                     <div class="text-left">
                       <p class="font-label text-label-sm text-on-surface-variant">QR REFERENCE</p>
-                      <p class="font-mono text-mono-sm text-on-surface">NPS-QR-9042</p>
+                      <p class="font-mono text-mono-sm text-on-surface">SSIS-QR-9042</p>
                       <p class="font-body text-body-sm text-tertiary mt-1">Scan to verify</p>
                     </div>
                     <div class="p-2 rounded-DEFAULT bg-surface-container-low border border-outline-variant relative">
-                      ${renderQrSvg('NPS-10A-042', 64, 'Unique Student QR Code')}
+                      ${renderQrSvg('SSIS-10A-042', 64, 'Unique Student QR Code')}
                     </div>
                   </div>
                 </div>
@@ -247,17 +247,17 @@ export function renderHomePage({ path }) {
                     <p class="font-headline text-title-lg text-success tabular-nums mt-0.5">87.4%</p>
                   </div>
                   <div class="bg-surface-container-low rounded-DEFAULT p-3">
-                    <p class="font-label text-label-sm text-on-surface-variant">Avg Marks</p>
+                    <p class="font-label text-label-sm text-on-surface-variant">Exam Avg</p>
                     <p class="font-headline text-title-lg text-primary tabular-nums mt-0.5">84.6%</p>
                   </div>
                 </div>
                 <div class="space-y-2 text-left pt-1 border-t border-outline-variant/60">
                   <div class="flex items-center justify-between text-body-sm">
-                    <span class="text-on-surface-variant">Semester</span>
-                    <span class="font-label text-on-surface">Term 2</span>
+                    <span class="text-on-surface-variant">Academic Year</span>
+                    <span class="font-label text-on-surface">2026–27</span>
                   </div>
                   <div class="flex items-center justify-between text-body-sm">
-                    <span class="text-on-surface-variant">Assignments</span>
+                    <span class="text-on-surface-variant">Homework</span>
                     <span class="font-label text-on-surface tabular-nums">14 / 15 Done</span>
                   </div>
                 </div>
@@ -271,7 +271,7 @@ export function renderHomePage({ path }) {
           <div id="about" class="scroll-mt-24 max-w-7xl mx-auto px-gutter-md lg:px-gutter-xl">
             <div class="max-w-2xl mb-gutter-xl">
               <span class="font-label text-label-md text-primary uppercase tracking-wider">Platform Capabilities</span>
-              <h2 class="font-headline text-headline-lg text-on-surface mt-1">Built for Modern School Administration</h2>
+              <h2 class="font-headline text-headline-lg text-on-surface mt-1">Built for SRI SWAMY INTERNATIONAL SCHOOL</h2>
               <p class="font-body text-body-lg text-on-surface-variant mt-2">
                 Every student record lives in one central database—managed by authorized school administrators and instantly viewable via ID card scan.
               </p>
@@ -289,7 +289,7 @@ export function renderHomePage({ path }) {
             <div class="max-w-2xl mb-gutter-xl">
               <span class="font-label text-label-md text-primary uppercase tracking-wider">Workflow</span>
               <h2 class="font-headline text-headline-lg text-on-surface mt-1">How It Works</h2>
-              <p class="font-body text-body-lg text-on-surface-variant mt-2">Four structured steps from enrollment to instant read-only verification.</p>
+              <p class="font-body text-body-lg text-on-surface-variant mt-2">Four structured steps from student admission to instant read-only verification.</p>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg">
@@ -298,8 +298,8 @@ export function renderHomePage({ path }) {
                   <span class="w-9 h-9 rounded-full bg-primary text-on-primary font-label text-label-lg flex items-center justify-center tabular-nums shrink-0">1</span>
                   <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">person_add</span>
                 </div>
-                <h3 class="font-title text-title-lg text-on-surface">Student Registration</h3>
-                <p class="font-body text-body-md text-on-surface-variant">Admin enters personal, academic, and guardian details into the central student database.</p>
+                <h3 class="font-title text-title-lg text-on-surface">Student Admission</h3>
+                <p class="font-body text-body-md text-on-surface-variant">School office enters class, section, guardian, and academic details into the central student database.</p>
               </div>
 
               <div class="bg-surface-container-lowest border border-outline-variant rounded-md p-6 flex flex-col gap-3 shadow-sm">
@@ -308,7 +308,7 @@ export function renderHomePage({ path }) {
                   <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">qr_code_2</span>
                 </div>
                 <h3 class="font-title text-title-lg text-on-surface">Unique QR Generation</h3>
-                <p class="font-body text-body-md text-on-surface-variant">System issues a unique cryptographic QR token linked to the student and prints it onto their ID card.</p>
+                <p class="font-body text-body-md text-on-surface-variant">System issues a unique cryptographic QR token linked to the student and prints it onto their school ID card.</p>
               </div>
 
               <div class="bg-surface-container-lowest border border-outline-variant rounded-md p-6 flex flex-col gap-3 shadow-sm">
@@ -317,7 +317,7 @@ export function renderHomePage({ path }) {
                   <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">qr_code_scanner</span>
                 </div>
                 <h3 class="font-title text-title-lg text-on-surface">QR Scanning</h3>
-                <p class="font-body text-body-md text-on-surface-variant">Students or staff scan the ID card QR code using any smartphone camera or admin scanner.</p>
+                <p class="font-body text-body-md text-on-surface-variant">Students, parents, or staff scan the ID card QR code using any smartphone camera or admin scanner.</p>
               </div>
 
               <div class="bg-surface-container-lowest border border-outline-variant rounded-md p-6 flex flex-col gap-3 shadow-sm">
@@ -326,7 +326,7 @@ export function renderHomePage({ path }) {
                   <span class="material-symbols-outlined text-[20px] text-tertiary" aria-hidden="true">visibility</span>
                 </div>
                 <h3 class="font-title text-title-lg text-on-surface">Student Information Access</h3>
-                <p class="font-body text-body-md text-on-surface-variant">Verified student profile, attendance, marks, assignments, and notices open in strict read-only mode.</p>
+                <p class="font-body text-body-md text-on-surface-variant">Verified student profile, attendance, exam marks, homework, and school notices open in strict read-only mode.</p>
               </div>
             </div>
           </div>
@@ -343,7 +343,7 @@ export function renderHomePage({ path }) {
                 </span>
                 <h2 class="font-headline text-headline-lg text-on-surface">Strict Dual-Portal Separation</h2>
                 <p class="font-body text-body-md text-on-surface-variant">
-                  Student data is managed exclusively by authorized administrators. Anyone scanning a QR code receives read-only visibility and can never edit, add, or delete records.
+                  Student data is managed exclusively by authorized school administrators. Anyone scanning a QR code receives read-only visibility and can never edit, add, or delete records.
                 </p>
               </div>
               <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -351,7 +351,7 @@ export function renderHomePage({ path }) {
                   <span class="material-symbols-outlined text-primary text-[22px] shrink-0" aria-hidden="true">admin_panel_settings</span>
                   <div>
                     <h3 class="font-title text-title-md text-on-surface">Admin-Controlled Data</h3>
-                    <p class="font-body text-body-sm text-on-surface-variant mt-0.5">Only authenticated office staff can create, update, or archive records.</p>
+                    <p class="font-body text-body-sm text-on-surface-variant mt-0.5">Only authenticated school office staff can create, update, or archive records.</p>
                   </div>
                 </div>
                 <div class="bg-surface-container-lowest border border-outline-variant rounded-md p-4 flex items-start gap-3">
@@ -372,7 +372,7 @@ export function renderHomePage({ path }) {
                   <span class="material-symbols-outlined text-info text-[22px] shrink-0" aria-hidden="true">database</span>
                   <div>
                     <h3 class="font-title text-title-md text-on-surface">Centralised Records</h3>
-                    <p class="font-body text-body-sm text-on-surface-variant mt-0.5">Attendance, marks, assignments, and ID status sync from one source of truth.</p>
+                    <p class="font-body text-body-sm text-on-surface-variant mt-0.5">Attendance, exam marks, homework, and ID status sync from one source of truth.</p>
                   </div>
                 </div>
               </div>
@@ -389,8 +389,8 @@ export function renderHomePage({ path }) {
               <span class="material-symbols-outlined text-[20px]" aria-hidden="true">qr_code_2</span>
             </span>
             <div>
-              <p class="font-headline text-title-md text-on-surface leading-none">QR SMART STUDENT</p>
-              <p class="font-body text-body-sm text-on-surface-variant mt-1">QR Code-Based Smart Student Management System • Northbridge School</p>
+              <p class="font-headline text-title-md text-on-surface leading-none">SRI SWAMY INTERNATIONAL SCHOOL</p>
+              <p class="font-body text-body-sm text-on-surface-variant mt-1">One Scan. Complete Student Information. • Smart School Management System</p>
             </div>
           </div>
           <nav aria-label="Footer navigation" class="flex flex-wrap items-center gap-x-6 gap-y-2 font-label text-label-md text-on-surface-variant">
@@ -400,7 +400,7 @@ export function renderHomePage({ path }) {
             <a href="/student/scan" class="hover:text-primary transition-colors duration-state-change">Student Portal</a>
             <a href="/admin/login" class="hover:text-primary transition-colors duration-state-change">Admin Portal</a>
             <a href="#security" class="hover:text-primary transition-colors duration-state-change">Privacy &amp; Security</a>
-            <span class="font-mono text-mono-sm text-on-surface-variant">office@northbridge.edu</span>
+            <span class="font-mono text-mono-sm text-on-surface-variant">office@sriswamyschool.edu</span>
           </nav>
         </div>
       </footer>

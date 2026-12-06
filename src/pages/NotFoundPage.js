@@ -2,19 +2,19 @@
 import { escapeHtml } from '../utils/ui.js';
 
 export function renderNotFoundPage({ path }) {
-  document.title = '404 Page Not Found — QR Smart Student';
+  document.title = '404 Page Not Found — SRI SWAMY INTERNATIONAL SCHOOL';
   const app = document.getElementById('app');
 
   app.innerHTML = `
     <div class="bg-surface text-on-surface font-body min-h-screen flex flex-col page-enter">
       <header class="bg-surface-container-lowest border-b border-outline-variant px-gutter-lg h-16 flex items-center justify-between">
-        <a href="/" class="flex items-center gap-3">
-          <span class="w-9 h-9 rounded-DEFAULT bg-primary text-on-primary flex items-center justify-center">
+        <a href="/" class="flex items-center gap-3 min-w-0">
+          <span class="w-9 h-9 rounded-DEFAULT bg-primary text-on-primary flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">qr_code_2</span>
           </span>
-          <span class="font-headline text-title-md text-on-surface">QR SMART STUDENT</span>
+          <span class="font-headline text-title-md text-on-surface truncate">SRI SWAMY INTERNATIONAL SCHOOL</span>
         </a>
-        <a href="/" class="font-label text-label-md text-primary hover:underline">Back to Home</a>
+        <a href="/" class="font-label text-label-md text-primary hover:underline shrink-0">Back to Home</a>
       </header>
 
       <main class="flex-1 max-w-2xl mx-auto w-full p-gutter-lg flex items-center justify-center">

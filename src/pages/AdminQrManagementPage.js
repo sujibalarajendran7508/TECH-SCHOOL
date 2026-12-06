@@ -14,7 +14,7 @@ import {
 } from '../utils/ui.js';
 
 export async function renderAdminQrManagementPage() {
-  document.title = 'QR Code Management — QR Smart Student';
+  document.title = 'QR Code Management — SRI SWAMY INTERNATIONAL SCHOOL';
   const admin = await requireAdminSession();
   if (!admin) return;
 
@@ -89,22 +89,24 @@ export async function renderAdminQrManagementPage() {
 
   function renderCardMarkup(student, orientation) {
     if (!student) return '';
+    const clsName = student.class_name || student.year || '';
+    const admOrReg = student.admission_number || student.register_number;
     if (orientation === 'landscape') {
       return `
         <div class="flex flex-col gap-4">
           <!-- Landscape Front -->
           <div class="border border-outline-variant rounded-md overflow-hidden bg-surface-container-lowest shadow-sm">
-            <div class="bg-primary text-on-primary px-4 py-2 flex items-center justify-between">
-              <span class="font-headline text-label-md">NORTHBRIDGE SCHOOL • STUDENT ID</span>
-              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">school</span>
+            <div class="bg-primary text-on-primary px-4 py-2 flex items-center justify-between gap-2">
+              <span class="font-headline text-label-sm truncate">SRI SWAMY INTERNATIONAL SCHOOL • STUDENT ID</span>
+              <span class="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">school</span>
             </div>
             <div class="p-4 flex items-center gap-4">
               ${studentAvatarHtml(student.profile_photo, student.full_name, 'w-16 h-16', 'border border-outline-variant shrink-0')}
               <div class="text-left min-w-0 flex-1">
                 <p class="font-title text-title-md text-on-surface truncate">${escapeHtml(student.full_name)}</p>
-                <p class="font-mono text-mono-sm text-primary">${escapeHtml(student.register_number)}</p>
-                <p class="font-body text-body-sm text-on-surface-variant mt-0.5">${escapeHtml(student.department)} • ${escapeHtml(student.year)}</p>
-                <p class="font-mono text-mono-sm text-outline mt-0.5">ID #${student.id}</p>
+                <p class="font-mono text-mono-sm text-primary">${escapeHtml(admOrReg)}</p>
+                <p class="font-body text-body-sm text-on-surface-variant mt-0.5">${escapeHtml(clsName)} • ${escapeHtml(student.section || '')}</p>
+                <p class="font-mono text-mono-sm text-outline mt-0.5">${escapeHtml(student.academic_year || student.batch || '')}</p>
               </div>
             </div>
           </div>
@@ -112,8 +114,8 @@ export async function renderAdminQrManagementPage() {
           <div class="border border-outline-variant rounded-md overflow-hidden bg-surface-container-lowest shadow-sm p-4 flex items-center justify-between gap-4">
             <div class="text-left space-y-1 flex-1">
               <p class="font-label text-label-sm text-on-surface">Emergency: ${escapeHtml(student.guardian_contact || '+91 98450 11223')}</p>
-              <p class="font-body text-body-sm text-on-surface-variant">Office: +91 80 2450 8800</p>
-              <p class="font-body text-body-sm text-outline">Scan QR to view verified read-only profile. Return lost card to Northbridge Office.</p>
+              ${student.class_teacher ? `<p class="font-body text-body-sm text-on-surface-variant">Class Teacher: ${escapeHtml(student.class_teacher)}</p>` : ''}
+              <p class="font-body text-body-sm text-outline">Scan QR to view verified read-only profile. Return lost card to SRI SWAMY INTERNATIONAL SCHOOL Office.</p>
             </div>
             <div class="shrink-0">
               ${renderBackendQrImg(student.qr, 84, 'Student ID QR Code')}
@@ -126,16 +128,16 @@ export async function renderAdminQrManagementPage() {
     return `
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div class="border border-outline-variant rounded-md overflow-hidden bg-surface-container-lowest shadow-sm">
-          <div class="bg-primary text-on-primary px-3 py-2.5 flex items-center justify-between">
-            <span class="font-headline text-label-md">NORTHBRIDGE</span>
-            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">school</span>
+          <div class="bg-primary text-on-primary px-3 py-2.5 flex items-center justify-between gap-1.5">
+            <span class="font-headline text-[11px] leading-tight truncate">SRI SWAMY INTERNATIONAL SCHOOL</span>
+            <span class="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">school</span>
           </div>
           <div class="p-4 flex flex-col items-center text-center gap-2">
             ${studentAvatarHtml(student.profile_photo, student.full_name, 'w-14 h-14', 'border border-outline-variant')}
             <p class="font-title text-title-md text-on-surface">${escapeHtml(student.full_name)}</p>
-            <p class="font-mono text-mono-sm text-primary">${escapeHtml(student.register_number)}</p>
-            <p class="font-body text-body-sm text-on-surface-variant">${escapeHtml(student.department)} • ${escapeHtml(student.year)}</p>
-            <p class="font-mono text-mono-sm text-outline">ID #${student.id}</p>
+            <p class="font-mono text-mono-sm text-primary">${escapeHtml(admOrReg)}</p>
+            <p class="font-body text-body-sm text-on-surface-variant">${escapeHtml(clsName)} • ${escapeHtml(student.section || '')}</p>
+            <p class="font-mono text-mono-sm text-outline">${escapeHtml(student.academic_year || student.batch || '')}</p>
           </div>
         </div>
 
@@ -143,8 +145,8 @@ export async function renderAdminQrManagementPage() {
           ${renderBackendQrImg(student.qr, 88, 'Student ID QR Code')}
           <div class="text-left w-full border-t border-outline-variant pt-2 space-y-0.5">
             <p class="font-label text-label-sm text-on-surface">Emergency: ${escapeHtml(student.guardian_contact || '+91 98450 11223')}</p>
-            <p class="font-body text-body-sm text-on-surface-variant">Office: +91 80 2450 8800</p>
-            <p class="font-body text-body-sm text-outline">Scan to verify • Read-only ID</p>
+            ${student.class_teacher ? `<p class="font-body text-body-sm text-on-surface-variant">Teacher: ${escapeHtml(student.class_teacher)}</p>` : ''}
+            <p class="font-body text-body-sm text-outline">One Scan. Complete Student Information.</p>
           </div>
         </div>
       </div>
@@ -253,7 +255,7 @@ export async function renderAdminQrManagementPage() {
         <section class="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm flex flex-wrap gap-3">
           <div class="flex-1 min-w-[220px] relative flex items-center">
             <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 pointer-events-none">search</span>
-            <input id="qr-search-input" type="search" value="${escapeHtml(searchQ)}" placeholder="Search student name or register no..." class="w-full rounded-DEFAULT border border-outline-variant pl-9 pr-3 py-2 font-body text-body-md">
+            <input id="qr-search-input" type="search" value="${escapeHtml(searchQ)}" placeholder="Search student name or admission/ID..." class="w-full rounded-DEFAULT border border-outline-variant pl-9 pr-3 py-2 font-body text-body-md">
           </div>
           <select id="qr-status-filter" aria-label="Filter QR status" class="rounded-DEFAULT border border-outline-variant px-3 py-2 font-body text-body-md">
             ${['All', 'Active', 'Pending', 'Regenerated', 'Revoked'].map((st) => `<option ${statusFilter === st ? 'selected' : ''}>${st}</option>`).join('')}

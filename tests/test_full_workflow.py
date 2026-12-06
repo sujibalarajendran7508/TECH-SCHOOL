@@ -105,13 +105,17 @@ def test_full_end_to_end_workflow_with_csrf_and_pin_gate(prod_like_client):
     assert c.post("/api/portal/verify-pin", json={"pin": "0000"}).status_code == 401
     assert c.post("/api/portal/verify-pin", json={"pin": "2026"}).status_code == 200
 
-    # Now read-only portal returns live DB data for Kabir
+    # Now read-only portal returns live DB data for Kabir without college fields
     portal = c.get("/api/portal/student")
     assert portal.status_code == 200
     p_data = portal.get_json()
+    assert p_data["student"]["school_name"] == "SRI SWAMY INTERNATIONAL SCHOOL"
     assert p_data["student"]["register_number"] == "NPS-11B-205"
+    for forbidden in ("department", "course", "semester"):
+        assert forbidden not in p_data["student"]
     assert p_data["attendance"]["overall_pct"] == 100.0
     assert p_data["academics"][0]["total_marks"] == 95
+    assert p_data["academics"][0]["result_status"] == "Pass"
 
 
 def test_frontend_js_modules_and_routes_integrity():

@@ -1,7 +1,8 @@
-"""Admin Dashboard, Notifications, Reports & CSV Export, Settings, and File Upload serving."""
+"""Admin Dashboard, School Config, Notifications, Reports & CSV Export, Settings, and File Upload serving."""
 
 import csv
 import io
+import json
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from sqlalchemy import func
 
 from ..extensions import db
 from ..models import (
+    Announcement,
     Attendance,
     AuditLog,
     Marks,
@@ -18,9 +20,16 @@ from ..models import (
     Subject,
     SystemSetting,
 )
+from ..services.school_config import SCHOOL_NAME, evaluate_marks, get_school_config_dict
 from ..services.security import admin_required, log_audit
 
 admin_ops_bp = Blueprint("admin_ops", __name__, url_prefix="/api")
+
+
+@admin_ops_bp.get("/school/config")
+def get_public_school_config():
+    """Return institutional name, school classes, sections, academic years, grading rules, and examinations."""
+    return jsonify(get_school_config_dict()), 200
 
 
 @admin_ops_bp.get("/admin/dashboard")
@@ -31,76 +40,143 @@ def get_dashboard():
 
     today = date.today()
     today_rows = Attendance.query.filter_by(attendance_date=today).all()
+    att_reference_rows = today_rows
+    att_reference_date = today.isoformat()
     if today_rows:
-        today_pct = round(sum(1 for r in today_rows if r.status == "Present") / len(today_rows) * 100, 1)
+        today_pct = round(sum(1 for r in today_rows if r.status in ("Present", "Late")) / len(today_rows) * 100, 1)
     else:
-        # Fallback to latest recorded date in DB if today has no scans yet
         latest_date = db.session.query(func.max(Attendance.attendance_date)).scalar()
         if latest_date:
-            l_rows = Attendance.query.filter_by(attendance_date=latest_date).all()
-            today_pct = round(sum(1 for r in l_rows if r.status == "Present") / len(l_rows) * 100, 1) if l_rows else 0.0
+            att_reference_date = latest_date.isoformat()
+            att_reference_rows = Attendance.query.filter_by(attendance_date=latest_date).all()
+            today_pct = (
+                round(sum(1 for r in att_reference_rows if r.status in ("Present", "Late")) / len(att_reference_rows) * 100, 1)
+                if att_reference_rows
+                else 0.0
+            )
         else:
             today_pct = 0.0
 
+    present_today = sum(1 for r in att_reference_rows if r.status == "Present")
+    absent_today = sum(1 for r in att_reference_rows if r.status == "Absent")
+    late_today = sum(1 for r in att_reference_rows if r.status == "Late")
+
     all_att = Attendance.query.all()
-    avg_att = round(sum(1 for r in all_att if r.status == "Present") / len(all_att) * 100, 1) if all_att else 0.0
+    avg_att = round(sum(1 for r in all_att if r.status in ("Present", "Late")) / len(all_att) * 100, 1) if all_att else 0.0
 
     pending_assignments = StudentAssignmentRecord.query.filter_by(submission_status="Pending").count()
-    dept_count = db.session.query(func.count(func.distinct(Student.department))).filter(Student.student_status == "Active").scalar() or 0
+    total_classes = (
+        db.session.query(func.count(func.distinct(Student.year)))
+        .filter(Student.student_status == "Active")
+        .scalar()
+        or 0
+    )
 
-    # 1. Attendance Overview (5 most recent active dates or weekdays)
+    # 1. Attendance Overview (5 most recent days)
     recent_dates = [today - timedelta(days=i) for i in range(4, -1, -1)]
     att_overview = []
     for d in recent_dates:
         rows = Attendance.query.filter_by(attendance_date=d).all()
-        pct = round(sum(1 for r in rows if r.status == "Present") / len(rows) * 100) if rows else 0
+        pct = round(sum(1 for r in rows if r.status in ("Present", "Late")) / len(rows) * 100) if rows else 0
         att_overview.append({"label": d.strftime("%a"), "date": d.isoformat(), "percentage": pct})
 
-    # 2. Department-wise Distribution
-    dept_rows = (
-        db.session.query(Student.department, func.count(Student.id))
+    # 2. Class-wise & Section-wise Student Counts
+    class_rows = (
+        db.session.query(Student.year, func.count(Student.id))
         .filter(Student.student_status == "Active")
-        .group_by(Student.department)
+        .group_by(Student.year)
+        .order_by(Student.year.asc())
         .all()
     )
-    dept_distribution = [
+    class_distribution = [
         {
-            "department": dept,
+            "class_name": cls_name,
             "count": count,
             "percentage": round((count / active_students) * 100) if active_students else 0,
         }
-        for dept, count in dept_rows
+        for cls_name, count in class_rows
     ]
 
-    # 3. Academic Performance summary by subject
+    section_rows = (
+        db.session.query(Student.section, func.count(Student.id))
+        .filter(Student.student_status == "Active")
+        .group_by(Student.section)
+        .order_by(Student.section.asc())
+        .all()
+    )
+    section_distribution = [
+        {
+            "section": sec_name,
+            "count": count,
+            "percentage": round((count / active_students) * 100) if active_students else 0,
+        }
+        for sec_name, count in section_rows
+    ]
+
+    # 3. Academic Performance summary by subject & Recent Exam Results
     perf_rows = (
         db.session.query(Subject.subject_name, func.avg(Marks.total_marks / Marks.maximum_marks * 100))
         .join(Marks, Marks.subject_id == Subject.id)
+        .filter(Marks.maximum_marks > 0)
         .group_by(Subject.subject_name)
         .all()
     )
     academic_performance = [
-        {"subject": sub_name, "average_pct": round(avg_val, 1)} for sub_name, avg_val in perf_rows
+        {"subject": sub_name, "average_pct": round(avg_val or 0, 1)} for sub_name, avg_val in perf_rows
     ]
 
-    # 4. Recent Activity from AuditLog
+    recent_marks = Marks.query.order_by(Marks.updated_date.desc(), Marks.id.desc()).limit(6).all()
+    recent_exam_results = []
+    for m in recent_marks:
+        pct, auto_grade, auto_status = evaluate_marks(m.total_marks, m.maximum_marks)
+        recent_exam_results.append({
+            "id": m.id,
+            "student_name": m.student.full_name if m.student else "",
+            "admission_number": (m.student.admission_number or m.student.register_number) if m.student else "",
+            "class_name": m.student.year if m.student else "",
+            "section": m.student.section if m.student else "",
+            "subject_name": m.subject.subject_name if m.subject else "",
+            "exam_name": m.exam_name or m.exam_type or "Annual Examination",
+            "obtained_marks": m.total_marks,
+            "maximum_marks": m.maximum_marks,
+            "percentage": round(m.percentage, 1) if m.percentage is not None else pct,
+            "grade": m.grade or auto_grade,
+            "result_status": m.result_status or auto_status,
+        })
+
+    # 4. Recent Activity & Published Announcements
     recent_activity = [
         log.to_dict() for log in AuditLog.query.order_by(AuditLog.timestamp.desc()).limit(6).all()
     ]
+    recent_announcements = [
+        ann.to_dict()
+        for ann in Announcement.query.filter_by(status="Published")
+        .order_by(Announcement.published_date.desc())
+        .limit(4)
+        .all()
+    ]
 
     return jsonify({
+        "school_name": SCHOOL_NAME,
         "kpis": {
             "total_students": total_students,
             "active_students": active_students,
             "todays_attendance_pct": today_pct,
+            "present_today": present_today,
+            "absent_today": absent_today,
+            "late_today": late_today,
+            "attendance_reference_date": att_reference_date,
             "average_attendance_pct": avg_att,
             "pending_assignments": pending_assignments,
-            "departments_count": dept_count,
+            "total_classes": total_classes,
         },
         "attendance_overview": att_overview,
-        "department_distribution": dept_distribution,
+        "class_distribution": class_distribution,
+        "section_distribution": section_distribution,
         "academic_performance": academic_performance,
+        "recent_exam_results": recent_exam_results,
         "recent_activity": recent_activity,
+        "recent_announcements": recent_announcements,
     }), 200
 
 
@@ -111,16 +187,15 @@ def get_notifications():
     threshold = float(threshold_row.value) if threshold_row else 75.0
 
     notifications = []
-    # Check low attendance students from DB
     for st in Student.query.filter_by(student_status="Active").all():
         rows = Attendance.query.filter_by(student_id=st.id).all()
         if rows:
-            pct = round(sum(1 for r in rows if r.status == "Present") / len(rows) * 100, 1)
+            pct = round(sum(1 for r in rows if r.status in ("Present", "Late")) / len(rows) * 100, 1)
             if pct < threshold:
                 notifications.append({
                     "id": f"low-{st.id}",
                     "title": "Low Attendance Detected",
-                    "desc": f"{st.full_name} ({st.register_number}) is at {pct}% attendance.",
+                    "desc": f"{st.full_name} ({st.year} — {st.section}) is at {pct}% attendance.",
                     "time": "Live",
                     "link": "/admin/attendance",
                     "unread": True,
@@ -132,7 +207,7 @@ def get_notifications():
             link = "/admin/qr-management"
         elif log.module == "Attendance":
             link = "/admin/attendance"
-        elif log.module == "Marks":
+        elif log.module in ("Marks", "Examinations"):
             link = "/admin/marks"
         elif log.module == "Students":
             link = "/admin/students"
@@ -148,58 +223,133 @@ def get_notifications():
     return jsonify({"notifications": notifications[:10]}), 200
 
 
-def _build_report_payload(category: str, period: str, department: str, subject_id: int | None, q: str, from_date: str, to_date: str):
-    students_q = Student.query.filter_by(student_status="Active")
-    if department and department not in ("All", "All Classes", "All Departments"):
-        students_q = students_q.filter(Student.department == department)
+def _build_report_payload(
+    category: str,
+    period: str,
+    class_name: str,
+    section: str,
+    academic_year: str,
+    exam_name: str,
+    subject_id: int | None,
+    status_filter: str,
+    q: str,
+    from_date: str,
+    to_date: str,
+):
+    students_q = Student.query
+    if status_filter and status_filter not in ("All", "All Statuses"):
+        students_q = students_q.filter(Student.student_status == status_filter)
+    else:
+        students_q = students_q.filter(Student.student_status == "Active")
+
+    if class_name and not class_name.startswith("All"):
+        students_q = students_q.filter(Student.year == class_name)
+    if section and not section.startswith("All"):
+        students_q = students_q.filter(Student.section == section)
+    if academic_year and not academic_year.startswith("All"):
+        students_q = students_q.filter(Student.batch == academic_year)
     if q:
         like = f"%{q}%"
-        students_q = students_q.filter((Student.full_name.ilike(like)) | (Student.register_number.ilike(like)))
+        students_q = students_q.filter(
+            (Student.full_name.ilike(like))
+            | (Student.register_number.ilike(like))
+            | (Student.admission_number.ilike(like))
+        )
     students = students_q.order_by(Student.full_name.asc()).all()
 
     if category == "student":
-        headers = ["Register No.", "Student Name", "Department", "Year / Section", "QR Status", "Status"]
+        headers = [
+            "Admission No.",
+            "Student ID",
+            "Student Name",
+            "Class",
+            "Section",
+            "Academic Year",
+            "Class Teacher",
+            "Blood Group",
+            "Phone",
+            "Email",
+            "QR Status",
+            "Status",
+        ]
         rows = []
         for s in students:
             d = s.to_dict(include_qr=True)
-            rows.append([s.register_number, s.full_name, s.department, f"{s.year} — {s.section}", d["qr_status"], s.student_status])
+            rows.append([
+                s.admission_number or s.register_number,
+                s.register_number,
+                s.full_name,
+                s.year,
+                s.section,
+                s.batch,
+                s.class_teacher or "—",
+                s.blood_group or "—",
+                s.contact_number,
+                s.email,
+                d["qr_status"],
+                s.student_status,
+            ])
         return {
-            "title": "Student Roster Report",
-            "filename": "northbridge-student-report.csv",
+            "title": f"{SCHOOL_NAME} — Student Roster Report",
+            "filename": "sri-swamy-student-roster-report.csv",
             "headers": headers,
             "rows": rows,
         }
 
     if category == "academic":
-        headers = ["Register No.", "Student Name", "Subject", "Semester", "Total Marks", "Grade"]
+        headers = [
+            "Admission No.",
+            "Student Name",
+            "Class",
+            "Section",
+            "Examination",
+            "Subject",
+            "Obtained / Max Marks",
+            "Percentage (%)",
+            "Grade",
+            "Result Status",
+        ]
         mq = Marks.query.join(Student).join(Subject)
-        if department and department not in ("All", "All Classes", "All Departments"):
-            mq = mq.filter(Student.department == department)
+        if class_name and not class_name.startswith("All"):
+            mq = mq.filter(Student.year == class_name)
+        if section and not section.startswith("All"):
+            mq = mq.filter(Student.section == section)
+        if academic_year and not academic_year.startswith("All"):
+            mq = mq.filter((Student.batch == academic_year) | (Marks.semester == academic_year))
+        if exam_name and not exam_name.startswith("All"):
+            mq = mq.filter((Marks.exam_name == exam_name) | (Marks.exam_type == exam_name))
         if subject_id:
             mq = mq.filter(Marks.subject_id == subject_id)
         if q:
             like = f"%{q}%"
-            mq = mq.filter((Student.full_name.ilike(like)) | (Student.register_number.ilike(like)))
+            mq = mq.filter(
+                (Student.full_name.ilike(like))
+                | (Student.register_number.ilike(like))
+                | (Student.admission_number.ilike(like))
+            )
         marks_rows = mq.order_by(Student.full_name.asc()).all()
-        rows = [
-            [
-                m.student.register_number,
+        rows = []
+        for m in marks_rows:
+            pct, auto_grade, auto_status = evaluate_marks(m.total_marks, m.maximum_marks)
+            rows.append([
+                m.student.admission_number or m.student.register_number,
                 m.student.full_name,
+                m.student.year,
+                m.student.section,
+                m.exam_name or m.exam_type or "Annual Examination",
                 m.subject.subject_name,
-                m.semester,
                 f"{int(m.total_marks) if m.total_marks.is_integer() else m.total_marks} / {int(m.maximum_marks)}",
-                m.grade,
-            ]
-            for m in marks_rows
-        ]
+                f"{round(m.percentage, 1) if m.percentage is not None else pct}%",
+                m.grade or auto_grade,
+                m.result_status or auto_status,
+            ])
         return {
-            "title": "Academic Performance Report",
-            "filename": "northbridge-academic-report.csv",
+            "title": f"{SCHOOL_NAME} — Examination Results Report",
+            "filename": "sri-swamy-examination-report.csv",
             "headers": headers,
             "rows": rows,
         }
 
-    # Attendance report (daily / weekly / monthly / low attendance / subject-wise)
     today = date.today()
     start_d = None
     end_d = None
@@ -215,7 +365,7 @@ def _build_report_payload(category: str, period: str, department: str, subject_i
     if to_date:
         end_d = date.fromisoformat(to_date)
 
-    headers = ["Register No.", "Student Name", "Days Present", "Attendance %", "Status"]
+    headers = ["Admission No.", "Student Name", "Class", "Section", "Days Present", "Attendance %", "Status"]
     rows = []
     for s in students:
         aq = Attendance.query.filter_by(student_id=s.id)
@@ -227,48 +377,58 @@ def _build_report_payload(category: str, period: str, department: str, subject_i
             aq = aq.filter(Attendance.attendance_date <= end_d)
         att_list = aq.all()
         held = len(att_list)
-        present = sum(1 for a in att_list if a.status == "Present")
+        present = sum(1 for a in att_list if a.status in ("Present", "Late"))
+        late_cnt = sum(1 for a in att_list if a.status == "Late")
         pct = round((present / held) * 100, 1) if held > 0 else 0.0
         status_txt = "Good Standing" if pct >= 75 else "Low Attendance"
         if period == "Low Attendance (<75%)" and pct >= 75:
             continue
-        rows.append([s.register_number, s.full_name, f"{present} / {held}", f"{pct}%", status_txt])
+        detail = f"{present} / {held}" + (f" ({late_cnt} late)" if late_cnt else "")
+        rows.append([
+            s.admission_number or s.register_number,
+            s.full_name,
+            s.year,
+            s.section,
+            detail,
+            f"{pct}%",
+            status_txt,
+        ])
 
     return {
-        "title": f"{period} Attendance Report",
-        "filename": "northbridge-attendance-report.csv",
+        "title": f"{SCHOOL_NAME} — {period} Attendance Report",
+        "filename": "sri-swamy-attendance-report.csv",
         "headers": headers,
         "rows": rows,
     }
 
 
-@admin_ops_bp.get("/reports/")
-@admin_required
-def get_report():
+def _extract_report_params():
     category = (request.args.get("category") or "attendance").strip()
     period = (request.args.get("period") or "Monthly").strip()
-    department = (request.args.get("department") or "All").strip()
+    class_name = (request.args.get("class_name") or request.args.get("year") or "All").strip()
+    section = (request.args.get("section") or "All").strip()
+    academic_year = (request.args.get("academic_year") or request.args.get("batch") or "All").strip()
+    exam_name = (request.args.get("exam_name") or "All").strip()
     subject_id = request.args.get("subject_id", type=int)
+    status_filter = (request.args.get("status") or "Active").strip()
     q = (request.args.get("q") or "").strip()
     from_date = (request.args.get("from_date") or "").strip()
     to_date = (request.args.get("to_date") or "").strip()
+    return _build_report_payload(
+        category, period, class_name, section, academic_year, exam_name, subject_id, status_filter, q, from_date, to_date
+    )
 
-    report = _build_report_payload(category, period, department, subject_id, q, from_date, to_date)
-    return jsonify(report), 200
+
+@admin_ops_bp.get("/reports/")
+@admin_required
+def get_report():
+    return jsonify(_extract_report_params()), 200
 
 
 @admin_ops_bp.get("/reports/export")
 @admin_required
 def export_report_csv():
-    category = (request.args.get("category") or "attendance").strip()
-    period = (request.args.get("period") or "Monthly").strip()
-    department = (request.args.get("department") or "All").strip()
-    subject_id = request.args.get("subject_id", type=int)
-    q = (request.args.get("q") or "").strip()
-    from_date = (request.args.get("from_date") or "").strip()
-    to_date = (request.args.get("to_date") or "").strip()
-
-    report = _build_report_payload(category, period, department, subject_id, q, from_date, to_date)
+    report = _extract_report_params()
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(report["headers"])
@@ -292,7 +452,14 @@ def get_settings():
             "require_student_pin": (pin_row.value.lower() == "true") if pin_row else False,
             "low_attendance_threshold": int(thresh_row.value) if thresh_row else 75,
         },
+        "school_config": get_school_config_dict(),
     }), 200
+
+
+def _save_json_setting(key: str, data):
+    row = db.session.get(SystemSetting, key) or SystemSetting(key=key, value="[]")
+    row.value = json.dumps(data)
+    db.session.add(row)
 
 
 @admin_ops_bp.put("/settings/")
@@ -302,8 +469,8 @@ def update_settings():
     payload = request.get_json(silent=True) or {}
     admin = g.current_admin
 
-    if "full_name" in payload and payload["full_name"].strip():
-        admin.full_name = payload["full_name"].strip()
+    if "full_name" in payload and str(payload["full_name"]).strip():
+        admin.full_name = str(payload["full_name"]).strip()
     if "two_factor_enabled" in payload:
         admin.two_factor_enabled = bool(payload["two_factor_enabled"])
     if "low_attendance_alerts" in payload:
@@ -322,9 +489,41 @@ def update_settings():
         row.value = str(val)
         db.session.add(row)
 
-    log_audit("Settings Updated", "Settings", record_id=admin.id, details="Updated admin profile and system settings")
+    if "school_classes" in payload and isinstance(payload["school_classes"], list):
+        classes = [str(c).strip() for c in payload["school_classes"] if str(c).strip()]
+        if classes:
+            _save_json_setting("school_classes", classes)
+
+    if "school_sections" in payload and isinstance(payload["school_sections"], list):
+        sections = [str(s).strip() for s in payload["school_sections"] if str(s).strip()]
+        if sections:
+            _save_json_setting("school_sections", sections)
+
+    if "academic_years" in payload and isinstance(payload["academic_years"], list):
+        years = [str(y).strip() for y in payload["academic_years"] if str(y).strip()]
+        if years:
+            _save_json_setting("academic_years", years)
+
+    if "grading_rules" in payload and isinstance(payload["grading_rules"], list):
+        rules = []
+        for r in payload["grading_rules"]:
+            if isinstance(r, dict) and "min_pct" in r and "grade" in r:
+                rules.append({
+                    "min_pct": float(r["min_pct"]),
+                    "grade": str(r["grade"]).strip(),
+                    "status": str(r.get("status") or ("Needs Improvement" if float(r["min_pct"]) < 35 else "Pass")).strip(),
+                })
+        if rules:
+            rules.sort(key=lambda x: x["min_pct"], reverse=True)
+            _save_json_setting("grading_rules", rules)
+
+    log_audit("Settings Updated", "Settings", record_id=admin.id, details="Updated administrator and school configuration settings")
     db.session.commit()
-    return jsonify({"admin": admin.to_dict(), "message": "Administrator settings saved."}), 200
+    return jsonify({
+        "admin": admin.to_dict(),
+        "school_config": get_school_config_dict(),
+        "message": "School & administrator settings saved.",
+    }), 200
 
 
 @admin_ops_bp.get("/uploads/<path:filename>")

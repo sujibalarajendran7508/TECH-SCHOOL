@@ -8,7 +8,7 @@ const ADMIN_NAV_ITEMS = [
   { path: '/admin/students', label: 'Student Management', icon: 'groups', matchPrefix: '/admin/students' },
   { path: '/admin/qr-management', label: 'QR Management', icon: 'qr_code_2' },
   { path: '/admin/attendance', label: 'Attendance', icon: 'fact_check' },
-  { path: '/admin/marks', label: 'Academic Marks', icon: 'grading' },
+  { path: '/admin/marks', label: 'Exams & Homework', icon: 'grading' },
   { path: '/admin/reports', label: 'Reports', icon: 'summarize' },
   { path: '/admin/settings', label: 'Settings', icon: 'settings' },
 ];
@@ -59,8 +59,8 @@ export function renderAdminShell(activePath, contentHtml, { maxWidthClass = 'max
               <span class="material-symbols-outlined text-[20px]" aria-hidden="true">qr_code_2</span>
             </span>
             <div class="min-w-0">
-              <p class="font-headline text-title-md text-on-surface leading-none truncate">QR SMART STUDENT</p>
-              <p class="font-label text-label-sm text-primary mt-1">Admin Portal</p>
+              <p class="font-headline text-title-sm text-on-surface leading-tight truncate" title="SRI SWAMY INTERNATIONAL SCHOOL">SRI SWAMY INTERNATIONAL SCHOOL</p>
+              <p class="font-label text-label-sm text-primary mt-0.5">Admin Portal</p>
             </div>
           </a>
 
@@ -87,8 +87,8 @@ export function renderAdminShell(activePath, contentHtml, { maxWidthClass = 'max
                   <span class="material-symbols-outlined text-[20px]" aria-hidden="true">qr_code_2</span>
                 </span>
                 <div class="min-w-0">
-                  <p class="font-headline text-title-md text-on-surface leading-none truncate">QR SMART STUDENT</p>
-                  <p class="font-label text-label-sm text-primary mt-1">Admin Portal</p>
+                  <p class="font-headline text-title-sm text-on-surface leading-tight truncate" title="SRI SWAMY INTERNATIONAL SCHOOL">SRI SWAMY INTERNATIONAL SCHOOL</p>
+                  <p class="font-label text-label-sm text-primary mt-0.5">Admin Portal</p>
                 </div>
               </a>
               <button type="button" id="admin-mobile-close-btn" aria-label="Close Admin menu" class="w-9 h-9 rounded-DEFAULT text-on-surface-variant hover:bg-surface-container-low flex items-center justify-center">

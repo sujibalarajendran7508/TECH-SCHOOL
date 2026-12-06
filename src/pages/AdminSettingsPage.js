@@ -7,24 +7,31 @@ import { closeModal, escapeHtml, loadingSkeletonHtml, openModal, showToast } fro
 const ADMIN_AVATAR = 'https://lh3.googleusercontent.com/aida/ALJJyrCWQKJt2Qb5ugJT0quIZlPJKNf23oq6o_6yuObWV65K5KUBgsf-BMJkuxBSKo5Piho-DM4YhfXVeHxWiucP4DMImyCQALfKX8fjDslzpB6sbFmoopPs_HhD0FPykXJwaUycuiHO79eKfkCcqTOBrJLBKZA5GDrDMaBO5au8t0tZaNVBkDOd8PMbu7SU-Wj7FxP7X8D8ITIxDNn6nkagIE3KL9cZrTgaSlZArL-N2HdRWhcdN5Uo';
 
 export async function renderAdminSettingsPage() {
-  document.title = 'Admin Profile & Settings — QR Smart Student';
+  document.title = 'School & Admin Settings — SRI SWAMY INTERNATIONAL SCHOOL';
   const adminSession = await requireAdminSession();
   if (!adminSession) return;
 
   const app = document.getElementById('app');
-  app.innerHTML = renderAdminShell('/admin/settings', loadingSkeletonHtml('Loading administrator settings...'), { maxWidthClass: 'max-w-5xl' });
+  app.innerHTML = renderAdminShell('/admin/settings', loadingSkeletonHtml('Loading school & administrator settings...'), { maxWidthClass: 'max-w-5xl' });
   bindAdminShellEvents();
 
   try {
     const res = await api.settings.get();
     const admin = res.admin;
     const sys = res.system;
+    const schoolCfg = res.school_config || {};
+    const classesText = (schoolCfg.classes || []).join(', ');
+    const sectionsText = (schoolCfg.sections || []).join(', ');
+    const yearsText = (schoolCfg.academic_years || []).join(', ');
+    const gradingText = (schoolCfg.grading_rules || [])
+      .map((g) => `${g.min_pct}:${g.grade}:${g.status || 'Pass'}`)
+      .join(', ');
 
     const content = `
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="font-headline text-headline-lg text-on-surface">Admin Profile &amp; Settings</h1>
-          <p class="font-body text-body-md text-on-surface-variant mt-0.5">Manage your administrator profile, security preferences, and system notifications.</p>
+          <h1 class="font-headline text-headline-lg text-on-surface">School &amp; Admin Settings</h1>
+          <p class="font-body text-body-md text-on-surface-variant mt-0.5">Manage SRI SWAMY INTERNATIONAL SCHOOL academic configuration, security, and notifications.</p>
         </div>
         <div class="flex items-center gap-3">
           <button type="button" id="btn-save-settings" class="px-5 py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg shadow-sm hover:bg-primary-container transition-colors duration-state-change">Save Settings</button>
@@ -50,6 +57,35 @@ export async function renderAdminSettingsPage() {
               <p class="font-label text-label-md text-primary mt-1.5">${escapeHtml(admin.role)}</p>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- School Academic Structure Configuration -->
+      <section class="bg-surface-container-lowest border border-outline-variant rounded-lg p-6 shadow-sm flex flex-col gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-outline-variant">
+          <div>
+            <h2 class="font-title text-title-lg text-on-surface">School Academic Structure</h2>
+            <p class="font-body text-body-sm text-on-surface-variant">Official School: <strong class="text-primary">${escapeHtml(schoolCfg.school_name || 'SRI SWAMY INTERNATIONAL SCHOOL')}</strong></p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm">LKG–Class 12 Configurable</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <label class="flex flex-col gap-1 md:col-span-2">
+            <span class="font-label text-label-sm text-on-surface-variant">Active School Classes (comma-separated)</span>
+            <input id="set-school-classes" type="text" value="${escapeHtml(classesText)}" class="rounded-DEFAULT border border-outline-variant px-3 py-2 font-body text-body-sm text-on-surface">
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="font-label text-label-sm text-on-surface-variant">Active Sections (comma-separated)</span>
+            <input id="set-school-sections" type="text" value="${escapeHtml(sectionsText)}" class="rounded-DEFAULT border border-outline-variant px-3 py-2 font-body text-body-sm text-on-surface">
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="font-label text-label-sm text-on-surface-variant">Academic Years (comma-separated)</span>
+            <input id="set-academic-years" type="text" value="${escapeHtml(yearsText)}" class="rounded-DEFAULT border border-outline-variant px-3 py-2 font-body text-body-sm text-on-surface">
+          </label>
+          <label class="flex flex-col gap-1 md:col-span-2">
+            <span class="font-label text-label-sm text-on-surface-variant">Grading Rules (min% : Grade : Status, comma-separated)</span>
+            <input id="set-grading-rules" type="text" value="${escapeHtml(gradingText)}" class="rounded-DEFAULT border border-outline-variant px-3 py-2 font-mono text-mono-sm text-on-surface">
+          </label>
         </div>
       </section>
 
@@ -117,6 +153,20 @@ export async function renderAdminSettingsPage() {
         showToast('Administrator name cannot be empty.', 'error');
         return;
       }
+      const splitList = (val) => (val || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const parsedClasses = splitList(document.getElementById('set-school-classes')?.value);
+      const parsedSections = splitList(document.getElementById('set-school-sections')?.value);
+      const parsedYears = splitList(document.getElementById('set-academic-years')?.value);
+      const parsedGrading = splitList(document.getElementById('set-grading-rules')?.value).map((entry) => {
+        const parts = entry.split(':').map((p) => p.trim());
+        const minPct = Number(parts[0]);
+        return {
+          min_pct: Number.isNaN(minPct) ? 0 : minPct,
+          grade: parts[1] || 'D',
+          status: parts[2] || (minPct < 35 ? 'Needs Improvement' : 'Pass'),
+        };
+      });
+
       try {
         const up = await api.settings.update({
           full_name: fullName,
@@ -125,9 +175,13 @@ export async function renderAdminSettingsPage() {
           qr_regeneration_logs: Boolean(document.getElementById('set-qr-logs')?.checked),
           require_student_pin: Boolean(document.getElementById('set-student-pin')?.checked),
           low_attendance_threshold: Number(document.getElementById('set-threshold')?.value || 75),
+          ...(parsedClasses.length ? { school_classes: parsedClasses } : {}),
+          ...(parsedSections.length ? { school_sections: parsedSections } : {}),
+          ...(parsedYears.length ? { academic_years: parsedYears } : {}),
+          ...(parsedGrading.length ? { grading_rules: parsedGrading } : {}),
         });
         sessionState.admin = up.admin;
-        showToast(up.message || 'Settings saved.', 'success');
+        showToast(up.message || 'School & administrator settings saved.', 'success');
       } catch (err) {
         showToast(err.message || 'Unable to save settings.', 'error');
       }

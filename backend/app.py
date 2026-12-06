@@ -1,6 +1,7 @@
 """Flask application factory serving REST APIs and the Stitch SPA frontend."""
 
 import os
+import sys
 from pathlib import Path
 
 from flask import Flask, jsonify, send_from_directory
@@ -13,6 +14,7 @@ from .routes.academic import (
     announcements_bp,
     assignments_bp,
     attendance_bp,
+    exams_bp,
     marks_bp,
     subjects_bp,
 )
@@ -50,6 +52,7 @@ def create_app(config_class=Config):
     app.register_blueprint(portal_bp)
     app.register_blueprint(qr_bp)
     app.register_blueprint(subjects_bp)
+    app.register_blueprint(exams_bp)
     app.register_blueprint(attendance_bp)
     app.register_blueprint(marks_bp)
     app.register_blueprint(assignments_bp)
@@ -58,7 +61,23 @@ def create_app(config_class=Config):
 
     @app.get("/api/health")
     def health():
-        return jsonify({"status": "ok", "service": "qr-smart-student-api"}), 200
+        from sqlalchemy import text
+
+        db_connected = False
+        dialect = None
+        try:
+            db.session.execute(text("SELECT 1"))
+            db_connected = True
+            dialect = db.engine.dialect.name
+        except Exception:
+            db.session.rollback()
+        status_code = 200 if db_connected else 503
+        return jsonify({
+            "status": "ok" if db_connected else "degraded",
+            "service": "qr-smart-student-api",
+            "database_connected": db_connected,
+            "dialect": dialect,
+        }), status_code
 
     # Security response headers
     @app.after_request
@@ -101,7 +120,8 @@ def create_app(config_class=Config):
             seed_database()
             print("Database seeded successfully.")
 
-    if os.environ.get("AUTO_INIT_DB", "true").lower() == "true" and not app.config.get("TESTING", False):
+    is_migrate_cli = "db" in sys.argv
+    if not is_migrate_cli and os.environ.get("AUTO_INIT_DB", "true").lower() == "true" and not app.config.get("TESTING", False):
         with app.app_context():
             db.create_all()
             try:

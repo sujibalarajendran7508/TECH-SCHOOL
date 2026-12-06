@@ -4,7 +4,7 @@ import { api, refreshAdminSession } from '../utils/api.js';
 import { closeModal, escapeHtml, openModal, showToast } from '../utils/ui.js';
 
 export async function renderAdminLoginPage() {
-  document.title = 'Admin Login — QR Smart Student';
+  document.title = 'Admin Login — SRI SWAMY INTERNATIONAL SCHOOL';
   const app = document.getElementById('app');
 
   // If already authenticated, proceed cleanly to dashboard
@@ -21,13 +21,16 @@ export async function renderAdminLoginPage() {
   app.innerHTML = `
     <div class="bg-surface text-on-surface font-body min-h-screen flex flex-col page-enter">
       <header class="bg-surface-container-lowest border-b border-outline-variant px-gutter-lg h-16 flex items-center justify-between">
-        <a href="/" class="flex items-center gap-3">
-          <span class="w-9 h-9 rounded-DEFAULT bg-primary text-on-primary flex items-center justify-center">
+        <a href="/" class="flex items-center gap-3 min-w-0">
+          <span class="w-9 h-9 rounded-DEFAULT bg-primary text-on-primary flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">qr_code_2</span>
           </span>
-          <span class="font-headline text-title-md text-on-surface">QR SMART STUDENT</span>
+          <div class="min-w-0">
+            <span class="font-headline text-title-md text-on-surface block leading-tight truncate">SRI SWAMY INTERNATIONAL SCHOOL</span>
+            <span class="font-label text-[11px] text-primary block leading-none mt-0.5">One Scan. Complete Student Information.</span>
+          </div>
         </a>
-        <a href="/" class="font-label text-label-md text-primary hover:underline">Back to Home</a>
+        <a href="/" class="font-label text-label-md text-primary hover:underline shrink-0">Back to Home</a>
       </header>
 
       <main class="flex-1 flex items-center justify-center p-gutter-lg">
@@ -37,19 +40,19 @@ export async function renderAdminLoginPage() {
             <div class="flex flex-col gap-4">
               <span class="inline-flex items-center gap-1.5 self-start px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm">
                 <span class="material-symbols-outlined text-[15px]" aria-hidden="true">admin_panel_settings</span>
-                Admin / Office Portal
+                School Admin / Office Portal
               </span>
               <h1 class="font-headline text-headline-md text-on-surface">Authorized Office Access</h1>
               <p class="font-body text-body-md text-on-surface-variant">
-                Sign in to manage student registrations, issue unique QR identity codes, record attendance, and update academic marks.
+                Sign in to manage SRI SWAMY INTERNATIONAL SCHOOL student admissions, issue unique QR IDs, record daily attendance, and publish examination marks.
               </p>
             </div>
 
             <div class="bg-surface-container-lowest border border-outline-variant rounded-md p-4 flex items-start gap-3">
               <span class="material-symbols-outlined text-tertiary text-[22px] shrink-0" aria-hidden="true">verified_user</span>
               <div>
-                <p class="font-label text-label-md text-on-surface">Role-Protected Database</p>
-                <p class="font-body text-body-sm text-on-surface-variant mt-0.5">All write operations are logged under your authenticated administrator session.</p>
+                <p class="font-label text-label-md text-on-surface">Role-Protected School Database</p>
+                <p class="font-body text-body-sm text-on-surface-variant mt-0.5">All write operations are logged under your authenticated school administrator session.</p>
               </div>
             </div>
           </div>
@@ -58,7 +61,7 @@ export async function renderAdminLoginPage() {
           <div class="md:col-span-7 p-8 flex flex-col justify-center gap-6">
             <div>
               <h2 class="font-headline text-headline-md text-on-surface">Sign In to Admin Portal</h2>
-              <p class="font-body text-body-md text-on-surface-variant mt-1">Enter your institutional credentials below.</p>
+              <p class="font-body text-body-md text-on-surface-variant mt-1">Enter your school administrator credentials below.</p>
             </div>
 
             <div id="login-error-box" class="hidden rounded-DEFAULT p-3.5 bg-error-container text-on-error-container flex items-center gap-2.5">
@@ -72,7 +75,7 @@ export async function renderAdminLoginPage() {
                 <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Username / Email</span>
                 <div class="relative flex items-center">
                   <span aria-hidden="true" class="material-symbols-outlined text-[18px] text-outline absolute left-3.5 pointer-events-none">mail</span>
-                  <input id="admin-login-email" type="text" autocomplete="username" placeholder="principal@northbridge.edu" required class="w-full rounded-DEFAULT border border-outline-variant bg-surface-container-lowest pl-10 pr-3.5 py-2.5 font-body text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none">
+                  <input id="admin-login-email" type="text" autocomplete="username" placeholder="principal" required class="w-full rounded-DEFAULT border border-outline-variant bg-surface-container-lowest pl-10 pr-3.5 py-2.5 font-body text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none">
                 </div>
               </label>
 

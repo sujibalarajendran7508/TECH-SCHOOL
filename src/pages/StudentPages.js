@@ -82,7 +82,7 @@ async function handleTokenIdentification(rawToken, setBannerFn) {
 }
 
 export function renderStudentAccessTokenPage({ params }) {
-  document.title = 'Verifying Student QR — QR Smart Student';
+  document.title = 'Verifying Student QR — SRI SWAMY INTERNATIONAL SCHOOL';
   const app = document.getElementById('app');
   const token = params?.token || '';
 
@@ -107,7 +107,7 @@ export function renderStudentAccessTokenPage({ params }) {
           <span class="material-symbols-outlined text-[24px]">error</span>
         </span>
         <h1 class="font-headline text-headline-md text-on-surface">${escapeHtml(err.message || 'Invalid or Unregistered QR Code')}</h1>
-        <p class="font-body text-body-md text-on-surface-variant">Please scan an active official Northbridge Student ID card.</p>
+        <p class="font-body text-body-md text-on-surface-variant">Please scan an active official SRI SWAMY INTERNATIONAL SCHOOL Student ID card.</p>
         <a href="/student/scan" class="px-5 py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container">Return to QR Scanner</a>
       </section>
     `);
@@ -117,7 +117,7 @@ export function renderStudentAccessTokenPage({ params }) {
 
 export function renderStudentScanPage() {
   stopActiveScanner();
-  document.title = 'Student QR Access — QR Smart Student';
+  document.title = 'Student QR Access — SRI SWAMY INTERNATIONAL SCHOOL';
   const app = document.getElementById('app');
 
   const states = {
@@ -139,7 +139,7 @@ export function renderStudentScanPage() {
       cls: 'rounded-DEFAULT p-4 bg-error-container text-on-error-container flex items-center gap-3',
       icon: 'error',
       title: 'Invalid or Unregistered QR Code',
-      desc: 'Please scan an official Northbridge Student ID card.',
+      desc: 'Please scan an official SRI SWAMY INTERNATIONAL SCHOOL Student ID card.',
       hint: 'Unrecognized or revoked QR reference',
     },
     permission: {
@@ -154,9 +154,10 @@ export function renderStudentScanPage() {
   const content = `
     <!-- Page Heading -->
     <section class="flex flex-col gap-1.5">
+      <p class="font-label text-label-sm text-primary uppercase tracking-wider">SRI SWAMY INTERNATIONAL SCHOOL • One Scan. Complete Student Information.</p>
       <h1 class="font-headline text-headline-lg text-on-surface">Scan Your Student ID QR Code</h1>
       <p class="font-body text-body-lg text-on-surface-variant max-w-prose">
-        Use your webcam or device camera to scan the unique QR code printed on your student identity card and open your verified read-only profile.
+        Use your webcam or device camera to scan the unique QR code printed on your school identity card and open your verified read-only profile.
       </p>
     </section>
 
@@ -179,7 +180,7 @@ export function renderStudentScanPage() {
 
             <!-- Sample QR placeholder when camera inactive -->
             <div id="student-qr-placeholder" class="bg-surface-container-lowest p-3.5 rounded-DEFAULT shadow-sm">
-              ${renderQrSvg('NPS-10A-042', 120, 'QR Code in scanner frame')}
+              ${renderQrSvg('SSIS-10A-042', 120, 'QR Code in scanner frame')}
             </div>
           </div>
 
@@ -242,7 +243,7 @@ export function renderStudentScanPage() {
           <div class="flex flex-col gap-1">
             <h2 class="font-title text-title-md text-on-surface">Where is my QR code?</h2>
             <p class="font-body text-body-md text-on-surface-variant">
-              Your unique QR code is printed on the back of your Northbridge Student ID Card. Scanning opens your profile in strict read-only mode.
+              Your unique QR code is printed on the back of your SRI SWAMY INTERNATIONAL SCHOOL Student ID Card. Scanning opens your profile in strict read-only mode.
             </p>
           </div>
         </section>
@@ -370,7 +371,7 @@ async function loadPortalDataOrPrompt(activePath, renderBody, afterRender = null
         </span>
         <h1 class="font-headline text-headline-md text-on-surface">Scan a Student ID QR Code First</h1>
         <p class="font-body text-body-md text-on-surface-variant">
-          Student Portal records are accessible strictly in read-only mode after scanning a student's unique QR code.
+          SRI SWAMY INTERNATIONAL SCHOOL Student Portal records are strictly read-only and open after scanning your student ID QR code.
         </p>
         <a href="/student/scan" class="px-5 py-2.5 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg hover:bg-primary-container">Open QR Scanner</a>
       </section>
@@ -380,16 +381,18 @@ async function loadPortalDataOrPrompt(activePath, renderBody, afterRender = null
 }
 
 export function renderStudentProfilePage() {
-  document.title = 'Student Profile — QR Smart Student';
+  document.title = 'Student Profile — SRI SWAMY INTERNATIONAL SCHOOL';
   loadPortalDataOrPrompt('/student/profile', (data) => {
     const s = data.student;
     const stats = data.stats;
+    const clsName = s.class_name || s.year || '—';
+    const acadYr = s.academic_year || s.batch || '2026–27';
     return `
       <!-- Read-Only Notice Banner -->
       <div class="rounded-DEFAULT bg-info-container text-on-info-container px-4 py-3 flex flex-wrap items-center justify-between gap-4">
         <div class="flex items-center gap-2.5">
           <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">lock</span>
-          <p class="font-body text-body-md">Student data is managed by authorized administrators. You are viewing a verified read-only record.</p>
+          <p class="font-body text-body-md">SRI SWAMY INTERNATIONAL SCHOOL • Verified read-only student record. Only school office administrators can update records.</p>
         </div>
         <a href="/student/scan" class="font-label text-label-md text-on-info-container hover:underline shrink-0">Scan Another ID</a>
       </div>
@@ -400,8 +403,8 @@ export function renderStudentProfilePage() {
             ${studentAvatarHtml(s.profile_photo, s.full_name, 'w-24 h-24', 'border-2 border-secondary-container')}
             <div>
               <h1 class="font-headline text-headline-md text-on-surface">${escapeHtml(s.full_name)}</h1>
-              <p class="font-mono text-mono-md text-primary mt-1">${escapeHtml(s.register_number)}</p>
-              <p class="font-body text-body-md text-on-surface-variant mt-0.5">${escapeHtml(s.year)} — ${escapeHtml(s.department)}</p>
+              <p class="font-mono text-mono-md text-primary mt-1">${escapeHtml(s.admission_number || s.register_number)}</p>
+              <p class="font-body text-body-md text-on-surface-variant mt-0.5">${escapeHtml(clsName)} • ${escapeHtml(s.section)}</p>
             </div>
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
               <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
@@ -411,16 +414,16 @@ export function renderStudentProfilePage() {
 
           <div class="grid grid-cols-3 gap-2 pt-4 border-t border-outline-variant text-center">
             <div class="bg-surface-container-low rounded-DEFAULT py-2.5 px-2">
-              <p class="font-label text-label-sm text-on-surface-variant">Year</p>
-              <p class="font-label text-label-lg text-on-surface">${escapeHtml(s.year)}</p>
-            </div>
-            <div class="bg-surface-container-low rounded-DEFAULT py-2.5 px-2">
-              <p class="font-label text-label-sm text-on-surface-variant">Semester</p>
-              <p class="font-label text-label-lg text-on-surface">${escapeHtml(s.semester)}</p>
+              <p class="font-label text-label-sm text-on-surface-variant">Class</p>
+              <p class="font-label text-label-md text-on-surface truncate">${escapeHtml(clsName)}</p>
             </div>
             <div class="bg-surface-container-low rounded-DEFAULT py-2.5 px-2">
               <p class="font-label text-label-sm text-on-surface-variant">Section</p>
-              <p class="font-label text-label-lg text-on-surface">${escapeHtml(s.section_short)}</p>
+              <p class="font-label text-label-md text-on-surface">${escapeHtml(s.section_short)}</p>
+            </div>
+            <div class="bg-surface-container-low rounded-DEFAULT py-2.5 px-2">
+              <p class="font-label text-label-sm text-on-surface-variant">Year</p>
+              <p class="font-label text-label-md text-on-surface">${escapeHtml(acadYr)}</p>
             </div>
           </div>
 
@@ -435,29 +438,29 @@ export function renderStudentProfilePage() {
             <a href="/student/attendance" class="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm hover:border-primary/50 transition-colors duration-state-change">
               <p class="font-label text-label-sm text-on-surface-variant">Attendance</p>
               <p class="font-headline text-headline-md text-success tabular-nums mt-1">${stats.attendance_pct}%</p>
-              <p class="font-body text-body-sm text-on-surface-variant mt-0.5">${stats.days_present} / ${stats.days_held} classes</p>
+              <p class="font-body text-body-sm text-on-surface-variant mt-0.5">${stats.days_present} / ${stats.days_held} days</p>
             </a>
             <a href="/student/assignments" class="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm hover:border-primary/50 transition-colors duration-state-change">
-              <p class="font-label text-label-sm text-on-surface-variant">Assignments</p>
+              <p class="font-label text-label-sm text-on-surface-variant">Homework</p>
               <p class="font-headline text-headline-md text-primary tabular-nums mt-1">${stats.assignments_done} / ${stats.assignments_total}</p>
               <p class="font-body text-body-sm text-on-surface-variant mt-0.5">${stats.assignments_total - stats.assignments_done} pending</p>
             </a>
             <a href="/student/academics" class="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm hover:border-primary/50 transition-colors duration-state-change">
-              <p class="font-label text-label-sm text-on-surface-variant">Average Marks</p>
+              <p class="font-label text-label-sm text-on-surface-variant">Exam Average</p>
               <p class="font-headline text-headline-md text-secondary tabular-nums mt-1">${stats.avg_marks_pct}%</p>
               <p class="font-body text-body-sm text-on-surface-variant mt-0.5">${escapeHtml(stats.overall_grade)}</p>
             </a>
             <a href="/student/announcements" class="bg-surface-container-lowest border border-outline-variant rounded-md p-4 shadow-sm hover:border-primary/50 transition-colors duration-state-change">
-              <p class="font-label text-label-sm text-on-surface-variant">Current Semester</p>
-              <p class="font-headline text-headline-md text-on-surface tabular-nums mt-1">${escapeHtml(s.semester)}</p>
-              <p class="font-body text-body-sm text-on-surface-variant mt-0.5">${escapeHtml(s.batch)} Session</p>
+              <p class="font-label text-label-sm text-on-surface-variant">Class Teacher</p>
+              <p class="font-title text-title-md text-on-surface truncate mt-1.5">${escapeHtml(s.class_teacher || 'Office Assigned')}</p>
+              <p class="font-body text-body-sm text-on-surface-variant mt-0.5">${escapeHtml(acadYr)}</p>
             </a>
           </section>
 
           <section class="bg-surface-container-lowest border border-outline-variant rounded-lg p-6 shadow-sm flex flex-col gap-4">
             <div class="flex items-center justify-between pb-3 border-b border-outline-variant">
-              <h2 class="font-title text-title-lg text-on-surface">Personal &amp; Academic Information</h2>
-              <span class="font-label text-label-sm text-on-surface-variant">Verified Office Record</span>
+              <h2 class="font-title text-title-lg text-on-surface">Personal, School &amp; Guardian Details</h2>
+              <span class="font-label text-label-sm text-on-surface-variant">SRI SWAMY INTERNATIONAL SCHOOL</span>
             </div>
 
             <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
@@ -466,24 +469,24 @@ export function renderStudentProfilePage() {
                 <dd class="font-body text-body-lg text-on-surface">${escapeHtml(s.full_name)}</dd>
               </div>
               <div class="flex flex-col gap-1">
-                <dt class="font-label text-label-md text-on-surface-variant">Register Number</dt>
-                <dd class="font-mono text-mono-md text-primary">${escapeHtml(s.register_number)}</dd>
+                <dt class="font-label text-label-md text-on-surface-variant">Admission / Student ID</dt>
+                <dd class="font-mono text-mono-md text-primary">${escapeHtml(s.admission_number || '—')} (${escapeHtml(s.register_number)})</dd>
               </div>
               <div class="flex flex-col gap-1">
-                <dt class="font-label text-label-md text-on-surface-variant">Department</dt>
-                <dd class="font-body text-body-lg text-on-surface">${escapeHtml(s.department)}</dd>
+                <dt class="font-label text-label-md text-on-surface-variant">Class &amp; Section</dt>
+                <dd class="font-body text-body-lg text-on-surface">${escapeHtml(clsName)} • ${escapeHtml(s.section)}</dd>
               </div>
               <div class="flex flex-col gap-1">
-                <dt class="font-label text-label-md text-on-surface-variant">Course</dt>
-                <dd class="font-body text-body-lg text-on-surface">${escapeHtml(s.course)}</dd>
+                <dt class="font-label text-label-md text-on-surface-variant">Academic Year</dt>
+                <dd class="font-body text-body-lg text-on-surface">${escapeHtml(acadYr)}</dd>
               </div>
               <div class="flex flex-col gap-1">
-                <dt class="font-label text-label-md text-on-surface-variant">Year / Semester</dt>
-                <dd class="font-body text-body-lg text-on-surface">${escapeHtml(s.year)} • ${escapeHtml(s.semester)}</dd>
+                <dt class="font-label text-label-md text-on-surface-variant">Class Teacher</dt>
+                <dd class="font-body text-body-lg text-on-surface">${escapeHtml(s.class_teacher || '—')}</dd>
               </div>
               <div class="flex flex-col gap-1">
-                <dt class="font-label text-label-md text-on-surface-variant">Section</dt>
-                <dd class="font-body text-body-lg text-on-surface">${escapeHtml(s.section)}</dd>
+                <dt class="font-label text-label-md text-on-surface-variant">Admission Date</dt>
+                <dd class="font-body text-body-lg text-on-surface">${escapeHtml(s.admission_date || '—')}</dd>
               </div>
               <div class="flex flex-col gap-1">
                 <dt class="font-label text-label-md text-on-surface-variant">Email</dt>
@@ -492,6 +495,22 @@ export function renderStudentProfilePage() {
               <div class="flex flex-col gap-1">
                 <dt class="font-label text-label-md text-on-surface-variant">Contact Number</dt>
                 <dd class="font-mono text-mono-md text-on-surface">${escapeHtml(s.contact_number)}</dd>
+              </div>
+              <div class="flex flex-col gap-1">
+                <dt class="font-label text-label-md text-on-surface-variant">Date of Birth / Gender</dt>
+                <dd class="font-body text-body-md text-on-surface">${escapeHtml(s.date_of_birth || '—')} • ${escapeHtml(s.gender || '—')}</dd>
+              </div>
+              <div class="flex flex-col gap-1">
+                <dt class="font-label text-label-md text-on-surface-variant">Blood Group</dt>
+                <dd class="font-mono text-mono-md text-on-surface">${escapeHtml(s.blood_group || '—')}</dd>
+              </div>
+              <div class="flex flex-col gap-1 sm:col-span-2">
+                <dt class="font-label text-label-md text-on-surface-variant">Guardian (${escapeHtml(s.guardian_relationship || 'Parent')})</dt>
+                <dd class="font-body text-body-md text-on-surface">${escapeHtml(s.guardian_name || '—')} • ${escapeHtml(s.guardian_contact || '—')}</dd>
+              </div>
+              <div class="flex flex-col gap-1 sm:col-span-2">
+                <dt class="font-label text-label-md text-on-surface-variant">Residential Address</dt>
+                <dd class="font-body text-body-md text-on-surface">${escapeHtml(s.address || '—')}</dd>
               </div>
             </dl>
           </section>
@@ -502,7 +521,7 @@ export function renderStudentProfilePage() {
 }
 
 export function renderStudentAttendancePage() {
-  document.title = 'Attendance — QR Smart Student';
+  document.title = 'Attendance — SRI SWAMY INTERNATIONAL SCHOOL';
   loadPortalDataOrPrompt('/student/attendance', (data) => {
     const s = data.student;
     const att = data.attendance;
@@ -535,7 +554,7 @@ export function renderStudentAttendancePage() {
         <td class="px-4 py-2.5 font-body text-body-sm text-on-surface">${escapeHtml(h.attendance_date_display)}</td>
         <td class="px-4 py-2.5 font-body text-body-sm text-on-surface">${escapeHtml(h.subject_name)}</td>
         <td class="px-4 py-2.5 font-mono text-mono-sm text-on-surface-variant">${escapeHtml(h.attendance_time)}</td>
-        <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full ${h.status === 'Present' ? 'bg-success-container text-on-success-container' : 'bg-error-container text-on-error-container'} font-label text-label-sm">${escapeHtml(h.status)}</span></td>
+        <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full ${h.status === 'Present' ? 'bg-success-container text-on-success-container' : (h.status === 'Late' ? 'bg-warning-container text-on-warning-container' : 'bg-error-container text-on-error-container')} font-label text-label-sm">${escapeHtml(h.status)}</span></td>
       </tr>
     `).join('');
 
@@ -543,7 +562,7 @@ export function renderStudentAttendancePage() {
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 class="font-headline text-headline-lg text-on-surface">Attendance Dashboard</h1>
-          <p class="font-body text-body-md text-on-surface-variant mt-0.5">${escapeHtml(s.full_name)} (${escapeHtml(s.register_number)}) • ${escapeHtml(s.year)} ${escapeHtml(s.section)} • ${escapeHtml(s.semester)}</p>
+          <p class="font-body text-body-md text-on-surface-variant mt-0.5">${escapeHtml(s.full_name)} (${escapeHtml(s.admission_number || s.register_number)}) • ${escapeHtml(s.class_name || s.year)} ${escapeHtml(s.section)} • ${escapeHtml(s.academic_year || s.batch)}</p>
         </div>
         <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full ${standingBadge} font-label text-label-md self-start">
           ${standingLabel}
@@ -560,7 +579,7 @@ export function renderStudentAttendancePage() {
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center">
               <span class="font-display text-display-md text-on-surface tabular-nums">${pct}%</span>
-              <span class="font-label text-label-sm text-success">${att.present} / ${att.held} Classes</span>
+              <span class="font-label text-label-sm text-success">${att.present} / ${att.held} Days</span>
             </div>
           </div>
           <div class="w-full grid grid-cols-3 gap-2 pt-3 border-t border-outline-variant">
@@ -589,7 +608,7 @@ export function renderStudentAttendancePage() {
               <thead class="bg-surface-container-low border-b border-outline-variant">
                 <tr>
                   <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Subject</th>
-                  <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">Classes Held</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">Sessions Held</th>
                   <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">Present</th>
                   <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">Absent</th>
                   <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">Percentage</th>
@@ -629,27 +648,32 @@ export function renderStudentAttendancePage() {
 }
 
 export function renderStudentAcademicsPage() {
-  document.title = 'Academic Performance — QR Smart Student';
-  let selectedSem = 'All Semesters';
+  document.title = 'Examination Results — SRI SWAMY INTERNATIONAL SCHOOL';
+  let selectedExam = 'All Examinations';
 
   const buildView = (data) => {
     const s = data.student;
     const allMarks = data.academics || [];
-    const semesters = ['All Semesters', ...new Set(allMarks.map((m) => m.semester))];
-    const marks = selectedSem === 'All Semesters' ? allMarks : allMarks.filter((m) => m.semester === selectedSem);
+    const examNames = ['All Examinations', ...new Set(allMarks.map((m) => m.exam_name || m.exam_type || 'Annual Examination'))];
+    const marks = selectedExam === 'All Examinations'
+      ? allMarks
+      : allMarks.filter((m) => (m.exam_name || m.exam_type || 'Annual Examination') === selectedExam);
 
-    const totalObt = marks.reduce((acc, m) => acc + Number(m.total_marks || 0), 0);
+    const totalObt = marks.reduce((acc, m) => acc + Number(m.obtained_marks ?? m.total_marks ?? 0), 0);
     const totalMax = marks.reduce((acc, m) => acc + Number(m.maximum_marks || 0), 0);
     const avgPct = totalMax > 0 ? ((totalObt / totalMax) * 100).toFixed(1) : '0.0';
-    const overallGrade = avgPct >= 90 ? 'Grade A+' : (avgPct >= 80 ? 'Grade A' : (avgPct >= 70 ? 'Grade B+' : (totalMax > 0 ? 'Grade B' : 'N/A')));
+    const overallGrade = Number(avgPct) >= 90
+      ? 'Grade A+'
+      : (Number(avgPct) >= 80 ? 'Grade A' : (Number(avgPct) >= 70 ? 'Grade B+' : (totalMax > 0 ? 'Grade B' : 'N/A')));
 
     const barColors = ['bg-primary', 'bg-secondary', 'bg-info', 'bg-tertiary', 'bg-primary/70'];
     const barsHtml = marks.map((m, idx) => {
-      const pct = Math.min(100, Math.round((m.total_marks / m.maximum_marks) * 100));
+      const obt = Number(m.obtained_marks ?? m.total_marks ?? 0);
+      const pct = m.maximum_marks > 0 ? Math.min(100, Math.round((obt / m.maximum_marks) * 100)) : 0;
       const short = m.subject_name.slice(0, 4);
       return `
-        <div class="flex flex-col items-center gap-2 h-full justify-end" title="${escapeHtml(m.subject_name)}: ${m.total_marks}/${m.maximum_marks}">
-          <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">${m.total_marks}</span>
+        <div class="flex flex-col items-center gap-2 h-full justify-end" title="${escapeHtml(m.subject_name)}: ${obt}/${m.maximum_marks}">
+          <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">${obt}</span>
           <div class="w-full max-w-[40px] ${barColors[idx % barColors.length]} rounded-t-DEFAULT transition-all duration-state-change" style="height: ${Math.max(8, pct)}%;"></div>
           <span class="font-label text-label-sm text-on-surface-variant">${escapeHtml(short)}</span>
         </div>
@@ -657,15 +681,21 @@ export function renderStudentAcademicsPage() {
     }).join('');
 
     const rowsHtml = marks.map((m) => {
-      const badgeCls = m.grade.startsWith('A') ? 'bg-success-container text-on-success-container' : 'bg-secondary-container text-on-secondary-container';
+      const badgeCls = String(m.grade || '').startsWith('A') ? 'bg-success-container text-on-success-container' : 'bg-secondary-container text-on-secondary-container';
+      const statusCls = m.result_status === 'Needs Improvement'
+        ? 'bg-warning-container text-on-warning-container'
+        : 'bg-success-container text-on-success-container';
+      const obt = m.obtained_marks ?? m.total_marks;
+      const pct = m.percentage ?? (m.maximum_marks > 0 ? ((obt / m.maximum_marks) * 100).toFixed(1) : '0.0');
       return `
         <tr>
           <td class="px-4 py-3.5 font-body text-body-md text-on-surface">${escapeHtml(m.subject_name)}</td>
-          <td class="px-4 py-3.5 font-body text-body-sm text-on-surface-variant">${escapeHtml(m.semester)}</td>
-          <td class="px-4 py-3.5 font-mono text-mono-md text-on-surface-variant text-right tabular-nums">${m.internal_marks}</td>
-          <td class="px-4 py-3.5 font-mono text-mono-md text-on-surface-variant text-right tabular-nums">${m.assignment_marks}</td>
-          <td class="px-4 py-3.5 font-mono text-mono-md text-on-surface font-semibold text-right tabular-nums">${m.total_marks} / ${m.maximum_marks}</td>
+          <td class="px-4 py-3.5 font-body text-body-sm text-on-surface-variant">${escapeHtml(m.exam_name || m.exam_type || 'Annual Examination')}</td>
+          <td class="px-4 py-3.5 font-mono text-mono-md text-on-surface font-semibold text-right tabular-nums">${obt}</td>
+          <td class="px-4 py-3.5 font-mono text-mono-md text-on-surface-variant text-right tabular-nums">${m.maximum_marks}</td>
+          <td class="px-4 py-3.5 font-mono text-mono-md text-primary text-right tabular-nums">${pct}%</td>
           <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full ${badgeCls} font-label text-label-sm">${escapeHtml(m.grade)}</span></td>
+          <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full ${statusCls} font-label text-label-sm">${escapeHtml(m.result_status || 'Pass')}</span></td>
         </tr>
       `;
     }).join('');
@@ -673,13 +703,13 @@ export function renderStudentAcademicsPage() {
     return `
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="font-headline text-headline-lg text-on-surface">Academic Performance</h1>
-          <p class="font-body text-body-md text-on-surface-variant mt-0.5">${escapeHtml(s.full_name)} (${escapeHtml(s.register_number)}) • ${escapeHtml(s.year)} ${escapeHtml(s.section)} • ${escapeHtml(s.semester)}</p>
+          <h1 class="font-headline text-headline-lg text-on-surface">Examination Results &amp; Marks</h1>
+          <p class="font-body text-body-md text-on-surface-variant mt-0.5">${escapeHtml(s.full_name)} (${escapeHtml(s.admission_number || s.register_number)}) • ${escapeHtml(s.class_name || s.year)} ${escapeHtml(s.section)} • ${escapeHtml(s.academic_year || s.batch)}</p>
         </div>
         <div class="flex items-center gap-2 self-start sm:self-auto">
-          <label for="student-sem-filter" class="font-label text-label-sm text-on-surface-variant whitespace-nowrap">Semester:</label>
-          <select id="student-sem-filter" class="rounded-DEFAULT border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-sm text-on-surface">
-            ${semesters.map((sem) => `<option ${selectedSem === sem ? 'selected' : ''}>${escapeHtml(sem)}</option>`).join('')}
+          <label for="student-exam-filter" class="font-label text-label-sm text-on-surface-variant whitespace-nowrap">Examination:</label>
+          <select id="student-exam-filter" class="rounded-DEFAULT border border-outline-variant bg-surface-container-lowest px-3 py-2 font-body text-body-sm text-on-surface">
+            ${examNames.map((ex) => `<option ${selectedExam === ex ? 'selected' : ''}>${escapeHtml(ex)}</option>`).join('')}
           </select>
         </div>
       </div>
@@ -688,17 +718,17 @@ export function renderStudentAcademicsPage() {
         <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
           <p class="font-label text-label-md text-on-surface-variant">Overall Percentage</p>
           <p class="font-headline text-display-md text-primary tabular-nums mt-1">${avgPct}%</p>
-          <p class="font-body text-body-sm text-success mt-1">Database-verified calculation</p>
+          <p class="font-body text-body-sm text-success mt-1">SRI SWAMY INTERNATIONAL SCHOOL</p>
         </article>
         <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
-          <p class="font-label text-label-md text-on-surface-variant">Academic Semester</p>
-          <p class="font-headline text-display-md text-on-surface mt-1">${escapeHtml(selectedSem === 'All Semesters' ? s.semester : selectedSem)}</p>
-          <p class="font-body text-body-sm text-on-surface-variant mt-1">Academic Year ${escapeHtml(s.batch)}</p>
+          <p class="font-label text-label-md text-on-surface-variant">Examination Scope</p>
+          <p class="font-headline text-headline-md text-on-surface mt-2 truncate">${escapeHtml(selectedExam)}</p>
+          <p class="font-body text-body-sm text-on-surface-variant mt-1">Academic Year ${escapeHtml(s.academic_year || s.batch)}</p>
         </article>
         <article class="bg-surface-container-lowest border border-outline-variant rounded-md p-5 shadow-sm">
           <p class="font-label text-label-md text-on-surface-variant">Overall Grade</p>
           <p class="font-headline text-display-md text-tertiary mt-1">${escapeHtml(overallGrade)}</p>
-          <p class="font-body text-body-sm text-on-surface-variant mt-1">${totalObt} / ${totalMax} Total Marks</p>
+          <p class="font-body text-body-sm text-on-surface-variant mt-1">${totalObt} / ${totalMax} Marks</p>
         </article>
       </section>
 
@@ -706,31 +736,32 @@ export function renderStudentAcademicsPage() {
         <section class="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-lg p-6 shadow-sm flex flex-col gap-4">
           <div>
             <h2 class="font-title text-title-lg text-on-surface">Subject-Wise Score Chart</h2>
-            <p class="font-body text-body-sm text-on-surface-variant">Combined Internal + Assignment marks</p>
+            <p class="font-body text-body-sm text-on-surface-variant">School examination marks overview</p>
           </div>
           <div class="grid grid-cols-5 gap-3 items-end h-52 pt-4 border-b border-outline-variant pb-2">
-            ${barsHtml || '<p class="col-span-5 text-center text-on-surface-variant self-center">No marks entered yet.</p>'}
+            ${barsHtml || '<p class="col-span-5 text-center text-on-surface-variant self-center">No examination marks entered yet.</p>'}
           </div>
         </section>
 
         <section class="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden shadow-sm">
           <div class="p-5 border-b border-outline-variant">
-            <h2 class="font-title text-title-lg text-on-surface">Subject-Wise Marks Breakdown</h2>
+            <h2 class="font-title text-title-lg text-on-surface">Subject-Wise Examination Results</h2>
           </div>
           <div class="qs-table-scroll">
             <table class="w-full text-left border-collapse">
               <thead class="bg-surface-container-low border-b border-outline-variant">
                 <tr>
                   <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Subject</th>
-                  <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Semester</th>
-                  <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">Internal</th>
-                  <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">Assignment</th>
-                  <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">Total</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Examination</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">Obtained</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">Max</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">%</th>
                   <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Grade</th>
+                  <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Result</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-outline-variant">
-                ${rowsHtml || '<tr><td colspan="6" class="px-4 py-6 text-center text-on-surface-variant">No marks recorded yet.</td></tr>'}
+                ${rowsHtml || '<tr><td colspan="7" class="px-4 py-6 text-center text-on-surface-variant">No examination marks recorded yet.</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -740,8 +771,8 @@ export function renderStudentAcademicsPage() {
   };
 
   const bindFilter = (data) => {
-    document.getElementById('student-sem-filter')?.addEventListener('change', (e) => {
-      selectedSem = e.target.value;
+    document.getElementById('student-exam-filter')?.addEventListener('change', (e) => {
+      selectedExam = e.target.value;
       const app = document.getElementById('app');
       app.innerHTML = renderStudentShell('/student/academics', buildView(data));
       bindStudentShellEvents();
@@ -753,20 +784,24 @@ export function renderStudentAcademicsPage() {
 }
 
 export function renderStudentAssignmentsPage() {
-  document.title = 'Assignments — QR Smart Student';
+  document.title = 'Homework & Tasks — SRI SWAMY INTERNATIONAL SCHOOL';
   loadPortalDataOrPrompt('/student/assignments', (data) => {
     const s = data.student;
     const stats = data.stats;
     const list = data.assignments || [];
 
     const rowsHtml = list.map((a) => {
-      const badgeCls = a.submission_status === 'Completed'
+      const badgeCls = (a.submission_status === 'Completed' || a.submission_status === 'Submitted')
         ? 'bg-success-container text-on-success-container'
         : (a.submission_status === 'Pending' ? 'bg-warning-container text-on-warning-container' : 'bg-error-container text-on-error-container');
       return `
         <tr>
+          <td class="px-4 py-3.5"><span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm">${escapeHtml(a.work_type || 'Homework')}</span></td>
           <td class="px-4 py-3.5 font-body text-body-md text-on-surface">${escapeHtml(a.subject_name)}</td>
-          <td class="px-4 py-3.5 font-body text-body-md text-on-surface">${escapeHtml(a.title)}</td>
+          <td class="px-4 py-3.5">
+            <p class="font-body text-body-md text-on-surface">${escapeHtml(a.title)}</p>
+            <p class="font-body text-body-sm text-on-surface-variant">Issued ${escapeHtml(a.issue_date_display || '—')}</p>
+          </td>
           <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full ${badgeCls} font-label text-label-sm">${escapeHtml(a.submission_status)}</span></td>
           <td class="px-4 py-3.5 font-mono text-mono-md text-on-surface text-right tabular-nums">${a.marks_obtained ?? '—'}</td>
           <td class="px-4 py-3.5 font-mono text-mono-md text-on-surface-variant text-right tabular-nums">${a.maximum_marks}</td>
@@ -777,21 +812,22 @@ export function renderStudentAssignmentsPage() {
 
     return `
       <div>
-        <h1 class="font-headline text-headline-lg text-on-surface">Assignments &amp; Homework</h1>
-        <p class="font-body text-body-md text-on-surface-variant mt-0.5">${escapeHtml(s.full_name)} (${escapeHtml(s.register_number)}) • ${escapeHtml(s.year)} ${escapeHtml(s.section)} • ${escapeHtml(s.semester)}</p>
+        <h1 class="font-headline text-headline-lg text-on-surface">Homework &amp; Classwork Tasks</h1>
+        <p class="font-body text-body-md text-on-surface-variant mt-0.5">${escapeHtml(s.full_name)} (${escapeHtml(s.admission_number || s.register_number)}) • ${escapeHtml(s.class_name || s.year)} ${escapeHtml(s.section)} • ${escapeHtml(s.academic_year || s.batch)}</p>
       </div>
 
       <section class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden shadow-sm">
         <div class="p-5 border-b border-outline-variant flex items-center justify-between">
-          <h2 class="font-title text-title-lg text-on-surface">Assignment Submissions</h2>
+          <h2 class="font-title text-title-lg text-on-surface">Homework &amp; Submissions</h2>
           <span class="font-label text-label-md text-on-surface-variant">${stats.assignments_done} Completed • ${stats.assignments_total - stats.assignments_done} Pending</span>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead class="bg-surface-container-low border-b border-outline-variant">
               <tr>
+                <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Type</th>
                 <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Subject</th>
-                <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Assignment Title</th>
+                <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Task Title</th>
                 <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant">Status</th>
                 <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">Marks</th>
                 <th scope="col" class="px-4 py-3 font-label text-label-md text-on-surface-variant text-right">Max Marks</th>
@@ -799,7 +835,7 @@ export function renderStudentAssignmentsPage() {
               </tr>
             </thead>
             <tbody class="divide-y divide-outline-variant">
-              ${rowsHtml || '<tr><td colspan="6" class="px-4 py-6 text-center text-on-surface-variant">No assignments published yet.</td></tr>'}
+              ${rowsHtml || '<tr><td colspan="7" class="px-4 py-6 text-center text-on-surface-variant">No homework or tasks published yet.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -810,7 +846,7 @@ export function renderStudentAssignmentsPage() {
 
 export async function renderStudentAnnouncementsPage() {
   stopActiveScanner();
-  document.title = 'Announcements — QR Smart Student';
+  document.title = 'Announcements — SRI SWAMY INTERNATIONAL SCHOOL';
   const app = document.getElementById('app');
   app.innerHTML = renderStudentShell('/student/announcements', loadingSkeletonHtml('Loading school announcements...'));
   bindStudentShellEvents();
@@ -821,15 +857,19 @@ export async function renderStudentAnnouncementsPage() {
     const cardsHtml = list.map((item) => {
       const catCls = item.category === 'Examination Schedule'
         ? 'bg-secondary-container text-on-secondary-container'
-        : (item.category === 'Assignment Deadline'
+        : (item.category === 'Homework Notice' || item.category === 'Assignment Deadline'
           ? 'bg-warning-container text-on-warning-container'
           : (item.category === 'Attendance Notice'
             ? 'bg-error-container text-on-error-container'
             : 'bg-info-container text-on-info-container'));
+      const targetText = `${item.target_class || 'All Classes'}${item.target_section && item.target_section !== 'All Sections' ? ` • ${item.target_section}` : ''}`;
       return `
         <article class="bg-surface-container-lowest border border-outline-variant rounded-lg p-6 shadow-sm flex flex-col gap-3">
           <div class="flex items-center justify-between gap-2">
-            <span class="px-2.5 py-0.5 rounded-full ${catCls} font-label text-label-sm">${escapeHtml(item.category)}</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2.5 py-0.5 rounded-full ${catCls} font-label text-label-sm">${escapeHtml(item.category)}</span>
+              <span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm">${escapeHtml(targetText)}</span>
+            </div>
             ${item.priority === 'Important' ? '<span class="px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm">Important</span>' : ''}
           </div>
           <h2 class="font-title text-title-lg text-on-surface">${escapeHtml(item.title)}</h2>
@@ -842,7 +882,7 @@ export async function renderStudentAnnouncementsPage() {
     app.innerHTML = renderStudentShell('/student/announcements', `
       <div>
         <h1 class="font-headline text-headline-lg text-on-surface">School Announcements</h1>
-        <p class="font-body text-body-md text-on-surface-variant mt-0.5">Official notices published by Northbridge School Administration.</p>
+        <p class="font-body text-body-md text-on-surface-variant mt-0.5">Official circulars and notices published by SRI SWAMY INTERNATIONAL SCHOOL.</p>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
         ${cardsHtml || '<p class="text-on-surface-variant">No active announcements at this time.</p>'}

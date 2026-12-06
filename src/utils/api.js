@@ -123,7 +123,7 @@ export const api = {
     get: (id) => apiRequest(`/api/students/${encodeURIComponent(id)}`),
     create: (payload) => apiRequest('/api/students/', { method: 'POST', body: payload }),
     update: (id, payload) => apiRequest(`/api/students/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
-    delete: (id) => apiRequest(`/api/students/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    delete: (id, status = 'Inactive') => apiRequest(`/api/students/${encodeURIComponent(id)}?status=${encodeURIComponent(status)}`, { method: 'DELETE' }),
     uploadPhoto: (id, file) => {
       const fd = new FormData();
       fd.append('photo', file);
@@ -143,6 +143,7 @@ export const api = {
   subjects: {
     list: () => apiRequest('/api/subjects/'),
     create: (payload) => apiRequest('/api/subjects/', { method: 'POST', body: payload }),
+    update: (id, payload) => apiRequest(`/api/subjects/${id}`, { method: 'PUT', body: payload }),
   },
   attendance: {
     list: (params = {}) => {
@@ -151,6 +152,7 @@ export const api = {
     },
     scan: (payload) => apiRequest('/api/attendance/scan', { method: 'POST', body: payload }),
     mark: (payload) => apiRequest('/api/attendance/mark', { method: 'POST', body: payload }),
+    update: (id, payload) => apiRequest(`/api/attendance/${id}`, { method: 'PUT', body: payload }),
   },
   marks: {
     list: (params = {}) => {
@@ -171,11 +173,19 @@ export const api = {
     list: () => apiRequest('/api/announcements/'),
     create: (payload) => apiRequest('/api/announcements/', { method: 'POST', body: payload }),
     update: (id, payload) => apiRequest(`/api/announcements/${id}`, { method: 'PUT', body: payload }),
-    deactivate: (id) => apiRequest(`/api/announcements/${id}`, { method: 'DELETE' }),
+    deactivate: (id, mode = 'archive') => apiRequest(`/api/announcements/${id}?mode=${encodeURIComponent(mode)}`, { method: 'DELETE' }),
   },
   admin: {
     dashboard: () => apiRequest('/api/admin/dashboard'),
     notifications: () => apiRequest('/api/admin/notifications'),
+  },
+  school: {
+    config: () => apiRequest('/api/school/config'),
+  },
+  examinations: {
+    list: () => apiRequest('/api/examinations/'),
+    create: (payload) => apiRequest('/api/examinations/', { method: 'POST', body: payload }),
+    update: (id, payload) => apiRequest(`/api/examinations/${id}`, { method: 'PUT', body: payload }),
   },
   reports: {
     get: (params = {}) => {

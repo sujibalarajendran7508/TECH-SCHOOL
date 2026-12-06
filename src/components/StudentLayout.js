@@ -4,8 +4,8 @@ const STUDENT_NAV_ITEMS = [
   { path: '/student/scan', label: 'QR Scan', shortLabel: 'Scan', icon: 'qr_code_scanner' },
   { path: '/student/profile', label: 'Student Profile', shortLabel: 'Profile', icon: 'person' },
   { path: '/student/attendance', label: 'Attendance', shortLabel: 'Attend', icon: 'fact_check' },
-  { path: '/student/academics', label: 'Academic Performance', shortLabel: 'Marks', icon: 'analytics' },
-  { path: '/student/assignments', label: 'Assignments', shortLabel: 'Tasks', icon: 'assignment' },
+  { path: '/student/academics', label: 'Exam Results', shortLabel: 'Exams', icon: 'analytics' },
+  { path: '/student/assignments', label: 'Homework & Tasks', shortLabel: 'Homework', icon: 'assignment' },
   { path: '/student/announcements', label: 'Announcements', shortLabel: 'Notices', icon: 'campaign' },
 ];
 
@@ -58,9 +58,9 @@ export function renderStudentShell(activePath, contentHtml, { mainClass = 'flex-
               <span class="w-9 h-9 rounded-DEFAULT bg-primary text-on-primary flex items-center justify-center shadow-sm">
                 <span class="material-symbols-outlined text-[20px]" aria-hidden="true">qr_code_2</span>
               </span>
-              <div class="flex flex-col">
-                <span class="font-headline text-title-md text-on-surface leading-none whitespace-nowrap">QR SMART STUDENT</span>
-                <span class="font-label text-label-sm text-primary leading-none mt-1">Student Portal</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-headline text-title-sm sm:text-title-md text-on-surface leading-tight truncate max-w-[200px] sm:max-w-xs" title="SRI SWAMY INTERNATIONAL SCHOOL">SRI SWAMY INTERNATIONAL SCHOOL</span>
+                <span class="font-label text-label-sm text-primary leading-none mt-0.5">Student Portal</span>
               </div>
             </a>
           </div>

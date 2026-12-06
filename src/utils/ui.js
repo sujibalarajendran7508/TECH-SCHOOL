@@ -135,23 +135,24 @@ export function triggerBackendQrDownload(student) {
 export function openPrintQrModal(student) {
   const qr = student?.qr;
   const qrRef = qr?.qr_reference || '—';
+  const clsName = student?.class_name || student?.year || '—';
   openModal(`
     <header class="flex items-start justify-between gap-4 pb-4 border-b border-outline-variant no-print">
       <div>
         <h2 class="font-title text-title-lg text-on-surface">Print Student QR Code</h2>
-        <p class="font-body text-body-sm text-on-surface-variant">Official Northbridge School ID QR Preview</p>
+        <p class="font-body text-body-sm text-on-surface-variant">Official SRI SWAMY INTERNATIONAL SCHOOL ID QR Preview</p>
       </div>
       <button type="button" data-modal-close aria-label="Close dialog" class="w-8 h-8 rounded-DEFAULT text-on-surface-variant hover:bg-surface-container-low flex items-center justify-center">
         <span class="material-symbols-outlined text-[20px]">close</span>
       </button>
     </header>
     <div class="py-6 flex flex-col items-center text-center gap-3">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm">
-        NORTHBRIDGE SCHOOL • QR SMART STUDENT
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm text-center">
+        SRI SWAMY INTERNATIONAL SCHOOL
       </div>
       <h3 class="font-headline text-headline-md text-on-surface mt-1">${escapeHtml(student.full_name)}</h3>
-      <p class="font-mono text-mono-md text-primary">${escapeHtml(student.register_number)}</p>
-      <p class="font-body text-body-sm text-on-surface-variant">${escapeHtml(student.department)} • ${escapeHtml(student.year)} • ${escapeHtml(student.section)}</p>
+      <p class="font-mono text-mono-md text-primary">${escapeHtml(student.admission_number || student.register_number)}</p>
+      <p class="font-body text-body-sm text-on-surface-variant">${escapeHtml(clsName)} • ${escapeHtml(student.section || '')} • ${escapeHtml(student.academic_year || student.batch || '')}</p>
       <div class="p-4 rounded-md bg-surface-container-low border border-outline-variant mt-1">
         ${renderBackendQrImg(qr, 180, `${student.full_name} Printable QR`)}
       </div>
