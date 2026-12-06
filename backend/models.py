@@ -55,6 +55,8 @@ class Student(db.Model):
     gender = db.Column(db.String(20), nullable=True, default="Female")
     blood_group = db.Column(db.String(10), nullable=True)
     profile_photo = db.Column(db.String(500), nullable=True)
+    profile_photo_data = db.Column(db.LargeBinary, nullable=True)
+    profile_photo_mime = db.Column(db.String(50), nullable=True)
     email = db.Column(db.String(150), nullable=False, index=True)
     contact_number = db.Column(db.String(40), nullable=False)
     address = db.Column(db.String(300), nullable=True)

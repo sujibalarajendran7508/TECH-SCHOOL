@@ -74,7 +74,7 @@ def upgrade():
             WHEN semester = 'Term 2' THEN 'Half-Yearly Examination'
             ELSE COALESCE(NULLIF(exam_name, ''), 'Half-Yearly Examination')
         END,
-        percentage = CASE WHEN maximum_marks > 0 THEN ROUND((total_marks * 100.0) / maximum_marks, 1) ELSE 0 END,
+        percentage = CASE WHEN maximum_marks > 0 THEN ROUND(CAST((total_marks * 100.0) / maximum_marks AS NUMERIC), 1) ELSE 0 END,
         result_status = CASE WHEN maximum_marks > 0 AND (total_marks * 100.0) / maximum_marks < 35 THEN 'Needs Improvement' ELSE 'Pass' END
     """))
 

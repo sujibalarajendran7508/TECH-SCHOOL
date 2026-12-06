@@ -1,13 +1,13 @@
 """Authentication, CSRF protection, rate limiting, file upload validation, and audit logging."""
 
 import functools
+import io
 import secrets
 import time
-import uuid
 from collections import defaultdict, deque
-from pathlib import Path
 
 from flask import current_app, g, jsonify, request, session
+from PIL import Image, ImageOps, UnidentifiedImageError
 from werkzeug.utils import secure_filename
 
 from ..extensions import db
@@ -78,26 +78,47 @@ def log_audit(action: str, module: str, record_id=None, details: str | None = No
     db.session.add(entry)
 
 
-def save_student_photo(file_storage) -> tuple[str | None, str | None]:
-    """Validate and save uploaded student photograph. Returns (url_path, error_message)."""
+def process_student_photo(file_storage) -> tuple[bytes | None, str | None, str | None]:
+    """Validate, resize, and compress an uploaded student photo in memory.
+
+    Returns (compressed_bytes, mime_type, error_message).
+    """
     if not file_storage or not file_storage.filename:
-        return None, "No file provided."
+        return None, None, "No file provided."
 
     filename = secure_filename(file_storage.filename)
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     if ext not in ALLOWED_IMAGE_EXTENSIONS:
-        return None, "Unsupported image format. Allowed: PNG, JPG, JPEG, WEBP."
+        return None, None, "Unsupported image format. Allowed: PNG, JPG, JPEG, WEBP."
 
-    data = file_storage.read()
-    if len(data) == 0:
-        return None, "Uploaded image file is empty."
-    if len(data) > MAX_IMAGE_BYTES:
-        return None, "Image exceeds maximum allowed size of 2 MB."
+    raw_data = file_storage.read()
+    if len(raw_data) == 0:
+        return None, None, "Uploaded image file is empty."
+    if len(raw_data) > MAX_IMAGE_BYTES:
+        return None, None, "Image exceeds maximum allowed size of 2 MB."
 
-    from ..config import ensure_writable_dir
-    upload_dir = ensure_writable_dir(Path(current_app.config["UPLOAD_FOLDER"]), "uploads")
-    current_app.config["UPLOAD_FOLDER"] = str(upload_dir)
-    safe_name = f"student_{uuid.uuid4().hex}.{ext}"
-    dest = upload_dir / safe_name
-    dest.write_bytes(data)
-    return f"/api/uploads/{safe_name}", None
+    try:
+        with Image.open(io.BytesIO(raw_data)) as img:
+            img = ImageOps.exif_transpose(img)
+            img.load()
+            if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+                rgba = img.convert("RGBA")
+                background = Image.new("RGB", rgba.size, (255, 255, 255))
+                background.paste(rgba, mask=rgba.split()[3])
+                img = background
+            elif img.mode != "RGB":
+                img = img.convert("RGB")
+
+            img.thumbnail((512, 512), Image.Resampling.LANCZOS)
+
+            compressed = b""
+            for quality in (80, 68, 55):
+                buf = io.BytesIO()
+                img.save(buf, format="WEBP", quality=quality, method=6)
+                compressed = buf.getvalue()
+                if len(compressed) <= 81920:
+                    break
+    except (UnidentifiedImageError, OSError, ValueError):
+        return None, None, "Invalid or corrupted image file."
+
+    return compressed, "image/webp", None

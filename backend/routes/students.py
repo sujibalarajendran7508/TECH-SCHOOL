@@ -1,6 +1,9 @@
 """Admin Student CRUD + Photo Upload + Strictly Read-Only Student Portal APIs."""
 
-from flask import Blueprint, current_app, jsonify, request, session
+import hashlib
+import io
+
+from flask import Blueprint, current_app, jsonify, request, send_file, session
 from sqlalchemy import asc, desc, or_
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -16,7 +19,7 @@ from ..models import (
 )
 from ..services.qr_service import extract_token_from_scan, issue_qr_for_student
 from ..services.school_config import evaluate_marks
-from ..services.security import admin_required, check_rate_limit, log_audit, save_student_photo
+from ..services.security import admin_required, check_rate_limit, get_current_admin, log_audit, process_student_photo
 
 students_bp = Blueprint("students", __name__, url_prefix="/api/students")
 portal_bp = Blueprint("portal", __name__, url_prefix="/api/portal")
@@ -306,6 +309,13 @@ def update_student(student_key):
         if field in payload and payload[field] is not None:
             setattr(student, field, str(payload[field]).strip() or None if field in ("date_of_birth", "blood_group", "guardian_relationship", "guardian_address", "class_teacher", "admission_date") else str(payload[field]).strip())
 
+    if "profile_photo" in payload:
+        new_photo = (payload.get("profile_photo") or "").strip() or None
+        if new_photo != student.profile_photo:
+            student.profile_photo = new_photo
+            student.profile_photo_data = None
+            student.profile_photo_mime = None
+
     # IMPORTANT: Editing student info does NOT regenerate active QR!
     log_audit("Student Record Updated", "Students", record_id=student.register_number, details=f"Updated record for {student.full_name} ({student.register_number})")
     db.session.commit()
@@ -348,14 +358,52 @@ def upload_student_photo(student_key):
         return jsonify({"error": "Student record not found.", "code": "NOT_FOUND"}), 404
 
     file_storage = request.files.get("photo")
-    url_path, err = save_student_photo(file_storage)
+    compressed_bytes, mime_type, err = process_student_photo(file_storage)
     if err:
         return jsonify({"error": err, "code": "UPLOAD_ERROR"}), 400
 
+    version = hashlib.sha256(compressed_bytes).hexdigest()[:10]
+    url_path = f"/api/students/{student.id}/photo?v={version}"
+    student.profile_photo_data = compressed_bytes
+    student.profile_photo_mime = mime_type
     student.profile_photo = url_path
-    log_audit("Student Photo Updated", "Students", record_id=student.register_number, details=f"Uploaded photo for {student.register_number}")
+    log_audit(
+        "Student Photo Updated",
+        "Students",
+        record_id=student.register_number,
+        details=f"Uploaded compressed photo ({len(compressed_bytes)} bytes) for {student.register_number}",
+    )
     db.session.commit()
     return jsonify({"profile_photo": url_path, "student": student.to_dict(include_qr=True)}), 200
+
+
+@students_bp.get("/<student_key>/photo")
+def get_student_photo(student_key):
+    admin = get_current_admin()
+    portal_student = None
+    portal_authorized = False
+    if not admin:
+        portal_student, portal_authorized = _resolve_portal_student()
+        if not portal_student or not portal_authorized:
+            return jsonify({"error": "Authentication required", "code": "UNAUTHORIZED"}), 401
+
+    student = _find_student_by_key(student_key)
+    if not student:
+        return jsonify({"error": "Student record not found.", "code": "NOT_FOUND"}), 404
+
+    if not admin and portal_student.id != student.id:
+        return jsonify({"error": "Access denied for this student photo.", "code": "FORBIDDEN"}), 403
+
+    if not student.profile_photo_data:
+        return jsonify({"error": "Student photo not found.", "code": "NOT_FOUND"}), 404
+
+    response = send_file(
+        io.BytesIO(student.profile_photo_data),
+        mimetype=student.profile_photo_mime or "image/webp",
+        max_age=86400,
+    )
+    response.headers["Cache-Control"] = "private, max-age=86400"
+    return response
 
 
 # ==============================================================================

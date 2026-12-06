@@ -6,9 +6,10 @@ from pathlib import Path
 
 from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
+from sqlalchemy import inspect
 from sqlalchemy.exc import IntegrityError
 
-from .config import BASE_DIR, Config, ensure_writable_dir
+from .config import BASE_DIR, IS_PRODUCTION, Config, ensure_writable_dir
 from .extensions import db, migrate
 from .routes.academic import (
     announcements_bp,
@@ -32,6 +33,23 @@ def create_app(config_class=Config):
         static_url_path="/src",
     )
     app.config.from_object(config_class)
+
+    if IS_PRODUCTION and not app.config.get("TESTING", False):
+        db_uri = (app.config.get("SQLALCHEMY_DATABASE_URI") or "").strip()
+        if not os.environ.get("DATABASE_URL", "").strip() or db_uri.startswith("sqlite:"):
+            raise RuntimeError(
+                "DATABASE_URL must be configured with a persistent PostgreSQL connection string "
+                "in production/serverless environments; refusing silent fallback to temporary SQLite."
+            )
+        secret_key = (app.config.get("SECRET_KEY") or "").strip()
+        if not secret_key or secret_key in {
+            "dev-only-insecure-secret-change-in-production",
+            "replace-with-strong-random-hex-secret",
+        }:
+            raise RuntimeError(
+                "SECRET_KEY must be configured with a strong secret in production/serverless "
+                "environments; refusing to start with the default development key."
+            )
 
     # Ensure writable storage directories exist (automatically falls back to /tmp on read-only serverless hosts)
     app.config["UPLOAD_FOLDER"] = str(ensure_writable_dir(Path(app.config["UPLOAD_FOLDER"]), "uploads"))
@@ -116,18 +134,27 @@ def create_app(config_class=Config):
     def cli_seed():
         """Seed initial admin, subjects, students, QR codes, attendance, marks, assignments & announcements."""
         with app.app_context():
-            db.create_all()
+            if db.engine.dialect.name == "sqlite":
+                db.create_all()
+            elif not inspect(db.engine).has_table("admins"):
+                raise RuntimeError("PostgreSQL schema not initialized. Run 'flask --app wsgi db upgrade' first.")
             seed_database()
             print("Database seeded successfully.")
 
     is_migrate_cli = "db" in sys.argv
     if not is_migrate_cli and os.environ.get("AUTO_INIT_DB", "true").lower() == "true" and not app.config.get("TESTING", False):
         with app.app_context():
-            db.create_all()
-            try:
-                seed_database()
-            except IntegrityError:
-                # Concurrent serverless cold starts can race to insert seed records
-                db.session.rollback()
+            if db.engine.dialect.name == "sqlite":
+                db.create_all()
+                try:
+                    seed_database()
+                except IntegrityError:
+                    db.session.rollback()
+            elif inspect(db.engine).has_table("admins"):
+                try:
+                    seed_database()
+                except IntegrityError:
+                    # Concurrent serverless cold starts can race to insert seed records
+                    db.session.rollback()
 
     return app

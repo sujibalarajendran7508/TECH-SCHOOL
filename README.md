@@ -1,8 +1,8 @@
-# QR Smart Student — QR Code-Based Smart Student Management System
+# SRI SWAMY INTERNATIONAL SCHOOL — QR Code-Based Smart Student Management System
 
 **Tagline:** *One Scan. Complete Student Information.*
 
-A full-stack college/school management platform built around **One Website, Two Separate Portals (Read-Only Student Portal + Authenticated Admin Portal), and One Central Relational Database**, preserving the complete Google Stitch light-mode design system.
+A full-stack school management platform built around **One Website, Two Separate Portals (Strictly Read-Only Student Portal + Authenticated Admin Portal), and One Central Relational Database**.
 
 ---
 
@@ -10,88 +10,81 @@ A full-stack college/school management platform built around **One Website, Two 
 
 - **Frontend:** Modular ES6 SPA (`index.html`, `src/`), Tailwind CSS, `jsQR` + `MediaDevices` camera & image-file QR scanner, History API SPA router.
 - **Backend:** Python 3.11, Flask REST API (`backend/`), SQLAlchemy ORM, Flask-Migrate (Alembic), Werkzeug password hashing, session cookies, CSRF verification, sliding-window rate limiting, and `qrcode` PNG generation.
-- **Database:** SQLite for local development (`instance/smart_student.db`), PostgreSQL for production (`DATABASE_URL`).
+- **Database:** SQLite for local development (`instance/smart_student.db`), **Neon PostgreSQL** for production (`DATABASE_URL`).
 
 ### Database Tables (`backend/models.py`)
 1. `admins` — Admin credentials, roles, preferences, login timestamps
-2. `students` — Student profile, academic metadata, guardian info, soft-delete status
+2. `students` — Student profile, school class/section/academic year, class teacher, admission details, guardian info, soft-delete/archive status
 3. `qr_codes` — Cryptographically random unique tokens (`unique_token`), `qr_reference`, PNG image path, status (`Active`/`Revoked`), single-active-QR partial unique index
-4. `subjects` — Subject catalog & maximum marks
-5. `attendance` — Date/time/status with unique constraint `(student_id, subject_id, attendance_date)` preventing duplicate marks
-6. `marks` — Internal, assignment, total marks, grade, semester with bounds check constraint
-7. `assignments` — Subject assignments & due dates
-8. `student_assignment_records` — Per-student submission status & marks
-9. `announcements` — Published school notices & priorities
-10. `audit_logs` — Admin action history & dashboard activity feed
-11. `system_settings` — Configurable settings (`require_student_pin`, `low_attendance_threshold`)
+4. `subjects` — School subject catalog, target class, maximum marks
+5. `examinations` — School examinations (`Unit Test 1`, `Quarterly Examination`, `Half-Yearly Examination`, `Annual Examination`, etc.)
+6. `attendance` — Date/time/status with unique constraint `(student_id, subject_id, attendance_date)` preventing duplicate marks
+7. `marks` — Examination marks, percentage, grade, result status with bounds check constraint
+8. `assignments` — Homework, classwork, and project tasks with target class & section
+9. `student_assignment_records` — Per-student homework submission status & marks
+10. `announcements` — Published school circulars & notices targeted by class and section
+11. `audit_logs` — Admin action history & dashboard activity feed
+12. `system_settings` — Configurable school classes, sections, academic years, grading rules, student PIN gate, and low-attendance threshold
 
 ---
 
 ## Local Development Setup
 
 1. **Install Python dependencies:**
-   ```bash
+   ```powershell
    pip install -r requirements.txt
    ```
 
-2. **Configure environment variables (optional for local dev; copy `.env.example` to `.env`):**
-   - By default, local development uses SQLite at `instance/smart_student.db`.
-   - Default seeded admin (dev only — change via env vars before production):
-     - Email / Username: `principal@northbridge.edu` / `principal`
-     - Password: set `ADMIN_PASSWORD` in `.env` (dev default: `Northbridge@2026`)
+2. **Configure environment variables (optional for SQLite; copy `.env.example` to `.env` for Neon PostgreSQL):**
+   - When `DATABASE_URL` is omitted locally, development defaults to SQLite at `instance/smart_student.db`.
+   - For local HTTP (`http://127.0.0.1:5000`) testing against Neon, set `SESSION_COOKIE_SECURE=false` and `SESSION_COOKIE_SAMESITE=Lax` in `.env`.
+   - Default initial dev admin (when `admins` is empty; change via env vars before seeding production):
+     - Email / Username: set `ADMIN_EMAIL` / `ADMIN_USERNAME`
+     - Password: set `ADMIN_PASSWORD` in `.env`
 
 3. **Run Database Migrations & Seed Initial Data:**
-   ```bash
+   ```powershell
    python -m flask --app wsgi db upgrade
    python -m flask --app wsgi seed
    ```
 
 4. **Start the Application:**
-   ```bash
+   ```powershell
    python wsgi.py
    ```
    Open `http://127.0.0.1:5000/` in your browser.
 
 ---
 
-## REST API Endpoints
-
-- **Auth (`/api/auth/`):** `GET /csrf`, `GET /me`, `POST /login`, `POST /logout`, `POST /change-password`
-- **Student Portal — Strictly Read-Only (`/api/portal/`):** `POST /identify`, `POST /verify-pin`, `GET /student`, `GET /announcements`
-- **Students (`/api/students/`):** `GET /`, `POST /`, `GET /<id>`, `PUT /<id>`, `DELETE /<id>`, `POST /<id>/photo`
-- **QR Management (`/api/qr/`):** `GET /`, `POST /generate/<student_id>`, `POST /regenerate/<student_id>`, `POST /revoke/<qr_id>`, `POST /batch`, `GET /<qr_id>/image`
-- **Subjects & Attendance (`/api/subjects/`, `/api/attendance/`):** `GET /subjects/`, `POST /subjects/`, `GET /attendance/`, `POST /attendance/scan`, `POST /attendance/mark`
-- **Marks, Assignments, Announcements:** `/api/marks/`, `/api/assignments/`, `/api/assignments/<id>/records`, `/api/announcements/`
-- **Dashboard, Reports, Settings (`/api/admin/`, `/api/reports/`, `/api/settings/`):** `GET /admin/dashboard`, `GET /admin/notifications`, `GET /reports/`, `GET /reports/export` (CSV), `GET/PUT /settings/`
-
----
-
 ## Running Tests
 
-```bash
+```powershell
 python -m pytest -v
 ```
 
 ---
 
-## Production Deployment Guide
+## Production Deployment Guide (Vercel + Neon PostgreSQL)
 
-1. **Database (Hosted PostgreSQL — Neon / Supabase / Render PostgreSQL):**
-   - Provision a PostgreSQL instance and copy the connection URI into `DATABASE_URL`.
-   - Run migrations against production DB:
-     ```bash
-     DATABASE_URL="postgresql://..." python -m flask --app wsgi db upgrade
-     ADMIN_EMAIL="..." ADMIN_USERNAME="..." ADMIN_PASSWORD="..." DATABASE_URL="postgresql://..." python -m flask --app wsgi seed
+1. **Database (Neon PostgreSQL):**
+   - Provision a Neon PostgreSQL project and copy the **pooled** connection string (`?sslmode=require&channel_binding=require`).
+   - Run Alembic migrations (use the Neon **Direct** connection URI if PgBouncer blocks DDL locks) and optionally migrate existing SQLite data:
+     ```powershell
+     python -m flask --app wsgi db upgrade
+     python scripts/migrate_sqlite_to_postgres.py --dry-run
+     python scripts/migrate_sqlite_to_postgres.py
      ```
-2. **Backend (Render / Railway / Fly.io):**
-   - Set environment variables from `.env.example` (`SECRET_KEY`, `DATABASE_URL`, `PUBLIC_APP_URL`, `FRONTEND_ORIGIN`, `SESSION_COOKIE_SECURE=true`, `SESSION_COOKIE_SAMESITE=None`).
-   - Start command: `gunicorn wsgi:app --bind 0.0.0.0:$PORT`
-   - For persistent student photos & QR PNGs in production, mount a persistent disk at `storage/` or back `save_student_photo` / `generate_qr_png_file` with object storage (S3 / R2 / GCS).
-3. **Full-Stack Deployment on Vercel (`wsgi.py` + PostgreSQL):**
-   - Vercel automatically detects `wsgi.py` (`app = create_app()`) as a zero-config Flask application serving `/api/*`, `/src/*`, and SPA routes while preserving `PATH_INFO` (`vercel.json` is left empty so edge rewrites do not override request paths).
-   - `backend/config.py` detects Vercel serverless (`VERCEL=1`), writes temporary runtime files under `/tmp`, and streams missing QR PNG images cleanly from memory.
-   - Add a hosted PostgreSQL database (e.g., **Neon** or **Supabase**) and set these Vercel Project Environment Variables:
-     - `DATABASE_URL` = your PostgreSQL connection URI
-     - `SECRET_KEY` = strong random secret hex string
-     - `ADMIN_EMAIL` / `ADMIN_USERNAME` / `ADMIN_PASSWORD` = initial administrator login credentials
-   - *(Optional separate hosting)*: If hosting only the static UI on Vercel with Flask on Render/Railway, add `<meta name="api-base" content="https://your-flask-backend.onrender.com">` to `index.html`.
+2. **Vercel Project Environment Variables (Production & Preview):**
+   Configure these variables in **Vercel → Project Settings → Environment Variables**:
+   - `DATABASE_URL` = Neon PostgreSQL **pooled** URI (`postgresql://...pooler...?sslmode=require&channel_binding=require`)
+   - `SECRET_KEY` = Strong 64-character random hex secret (`python -c "import secrets; print(secrets.token_hex(32))"`) — **required** (production refuses to start with the dev key)
+   - `PUBLIC_APP_URL` = `https://tech-school-nine.vercel.app` (your Vercel production URL)
+   - `SESSION_COOKIE_SECURE` = `true`
+   - `SESSION_COOKIE_SAMESITE` = `Lax` *(use `None` only if frontend and backend are on separate domains)*
+   - `ADMIN_EMAIL` / `ADMIN_USERNAME` / `ADMIN_PASSWORD` = Initial admin credentials (used only if `admins` table is empty)
+3. **Vercel Serverless Notes:**
+   - Vercel automatically detects `wsgi.py` (`app = create_app()`) as a zero-config Flask application serving `/api/*`, `/src/*`, and SPA routes (`vercel.json` stays `{}`).
+   - `backend/config.py` automatically enables `NullPool` for PostgreSQL on Vercel and binds `psycopg2-binary` via `postgresql+psycopg2://`.
+   - QR PNG images regenerate automatically from memory on serverless cold starts; student photo uploads currently use `/tmp` and require external object storage (e.g., Vercel Blob / R2) or DB storage for persistence across serverless restarts.
+4. **Verify Health Endpoint After Deploy:**
+   - Open `https://tech-school-nine.vercel.app/api/health` and confirm `{"database_connected": true, "dialect": "postgresql", "status": "ok"}`.

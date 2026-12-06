@@ -91,7 +91,7 @@ def test_admin_auth_login_logout_and_password_change(client):
     assert relog.status_code == 200
 
 
-def test_student_crud_duplicate_reg_and_photo_upload(client):
+def test_student_crud_duplicate_reg_and_photo_upload(client, app):
     login_admin(client)
 
     # Create student
@@ -132,7 +132,7 @@ def test_student_crud_duplicate_reg_and_photo_upload(client):
     assert upd.get_json()["student"]["full_name"] == "Meera R. Iyer"
     assert upd.get_json()["student"]["qr"]["access_path"] == initial_token
 
-    # Photo upload validation (reject non-image)
+    # Photo upload validation (reject non-image & corrupted image bytes)
     bad_upload = client.post(
         f"/api/students/{sid}/photo",
         data={"photo": (io.BytesIO(b"not-an-image"), "malware.exe")},
@@ -140,15 +140,78 @@ def test_student_crud_duplicate_reg_and_photo_upload(client):
     )
     assert bad_upload.status_code == 400
 
-    # Valid PNG upload
+    corrupt_upload = client.post(
+        f"/api/students/{sid}/photo",
+        data={"photo": (io.BytesIO(b"\x89PNG\r\n\x1a\nfake"), "corrupt.png")},
+        content_type="multipart/form-data",
+    )
+    assert corrupt_upload.status_code == 400
+
+    # Valid large PNG upload -> resized & compressed to WebP in DB
+    from PIL import Image
+    large_buf = io.BytesIO()
+    Image.new("RGBA", (1200, 900), (20, 90, 180, 220)).save(large_buf, format="PNG")
+    large_buf.seek(0)
     good_upload = client.post(
         f"/api/students/{sid}/photo",
-        data={"photo": (io.BytesIO(b"\x89PNG\r\n\x1a\nfake"), "avatar.png")},
+        data={"photo": (large_buf, "avatar.png")},
         content_type="multipart/form-data",
     )
     assert good_upload.status_code == 200
-    photo_url = good_upload.get_json()["profile_photo"]
-    assert client.get(photo_url).status_code == 200
+    upload_payload = good_upload.get_json()
+    photo_url = upload_payload["profile_photo"]
+    assert photo_url.startswith(f"/api/students/{sid}/photo?v=")
+    assert "profile_photo_data" not in upload_payload["student"]
+
+    # Admin retrieval succeeds and returns resized WebP
+    photo_res = client.get(photo_url)
+    assert photo_res.status_code == 200
+    assert photo_res.mimetype == "image/webp"
+    assert "private" in photo_res.headers.get("Cache-Control", "")
+    with Image.open(io.BytesIO(photo_res.data)) as stored_img:
+        assert max(stored_img.size) <= 512
+
+    # Unauthenticated photo request is rejected
+    anon_client = app.test_client()
+    assert anon_client.get(photo_url).status_code == 401
+
+    # Editing/re-uploading student photo updates DB bytes and version hash
+    second_buf = io.BytesIO()
+    Image.new("RGB", (800, 800), (200, 40, 40)).save(second_buf, format="JPEG")
+    second_buf.seek(0)
+    edit_upload = client.post(
+        f"/api/students/{sid}/photo",
+        data={"photo": (second_buf, "avatar2.jpg")},
+        content_type="multipart/form-data",
+    )
+    assert edit_upload.status_code == 200
+    new_photo_url = edit_upload.get_json()["profile_photo"]
+    assert new_photo_url != photo_url
+    assert client.get(new_photo_url).status_code == 200
+
+    # Updating unrelated student fields preserves DB photo binary
+    keep_res = client.put(f"/api/students/{sid}", json={"full_name": "Meera R. Iyer", "profile_photo": new_photo_url})
+    assert keep_res.status_code == 200
+    assert client.get(new_photo_url).status_code == 200
+
+    # Student portal authentication: own student allowed, other student forbidden
+    with app.app_context():
+        meera = db.session.get(Student, sid)
+        other = Student.query.filter(Student.id != sid, Student.student_status == "Active").first()
+        assert meera.profile_photo_data is not None
+        assert meera.profile_photo_mime == "image/webp"
+        other_id = other.id
+
+    portal_client = app.test_client()
+    with portal_client.session_transaction() as sess:
+        sess["portal_student_id"] = sid
+        sess["portal_pin_verified"] = True
+    assert portal_client.get(new_photo_url).status_code == 200
+
+    with portal_client.session_transaction() as sess:
+        sess["portal_student_id"] = other_id
+        sess["portal_pin_verified"] = True
+    assert portal_client.get(new_photo_url).status_code == 403
 
     # Search & filters
     search = client.get("/api/students/?q=Meera")
@@ -343,6 +406,27 @@ def test_serverless_readonly_paths_and_spa_security(monkeypatch, tmp_path):
         home_res = v_client.get("/")
         assert home_res.status_code == 200
         assert b"SRI SWAMY INTERNATIONAL SCHOOL" in home_res.data
+
+        # Production/serverless runtime MUST NOT silently fall back to ephemeral SQLite
+        with pytest.raises(RuntimeError, match="persistent PostgreSQL"):
+            reloaded_app.create_app(reloaded_cfg.Config)
+
+        # Production/serverless runtime MUST NOT allow default dev SECRET_KEY
+        monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@ep-example.aws.neon.tech/neondb")
+        monkeypatch.delenv("SECRET_KEY", raising=False)
+        reloaded_cfg = importlib.reload(cfg)
+        with pytest.raises(RuntimeError, match="SECRET_KEY must be configured"):
+            reloaded_app.create_app(reloaded_cfg.Config)
+        monkeypatch.delenv("DATABASE_URL", raising=False)
+        reloaded_cfg = importlib.reload(cfg)
+
+        # Verify postgres:// normalization, explicit psycopg2 driver binding (SQLAlchemy 2.1+), and SSL enforcement
+        assert reloaded_cfg._normalize_database_url(
+            "postgres://u:p@ep-example.ap-southeast-1.aws.neon.tech/neondb"
+        ) == "postgresql+psycopg2://u:p@ep-example.ap-southeast-1.aws.neon.tech/neondb?sslmode=require"
+        assert reloaded_cfg._normalize_database_url(
+            "postgresql://u:p@ep-example-pooler.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+        ) == "postgresql+psycopg2://u:p@ep-example-pooler.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
 
         # Ensure backend source files are never exposed via SPA static handler
         leak_res = v_client.get("/backend/config.py")

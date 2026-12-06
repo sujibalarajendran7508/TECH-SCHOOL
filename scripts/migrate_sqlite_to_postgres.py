@@ -93,7 +93,7 @@ def copy_database_records(
     dry_run: bool = False,
     ensure_schema: bool = True,
 ) -> dict[str, dict[str, int]]:
-    """Copy all 11 tables idempotently from source_url to target_url preserving PKs and sequences."""
+    """Copy all 12 tables idempotently from source_url to target_url preserving PKs and sequences."""
     src_engine = create_engine(source_url)
     dst_engine = create_engine(target_url)
 
@@ -103,9 +103,15 @@ def copy_database_records(
     report: dict[str, dict[str, int]] = {}
 
     with Session(src_engine) as src_sess, Session(dst_engine) as dst_sess:
+        src_inspector = inspect(src_engine)
         for table_name, model_cls, pk_col, unique_col in MIGRATION_ORDER:
             table = model_cls.__table__
-            src_rows = src_sess.execute(select(table)).mappings().all()
+            if not src_inspector.has_table(table_name):
+                report[table_name] = {"inserted": 0, "skipped": 0, "total_source": 0}
+                continue
+            src_col_names = {col["name"] for col in src_inspector.get_columns(table_name)}
+            selectable_cols = [col for col in table.columns if col.name in src_col_names]
+            src_rows = src_sess.execute(select(*selectable_cols)).mappings().all()
             inserted = 0
             skipped = 0
 

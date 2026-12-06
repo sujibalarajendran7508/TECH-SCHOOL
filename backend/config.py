@@ -5,6 +5,8 @@ import tempfile
 from datetime import timedelta
 from pathlib import Path
 
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
 from sqlalchemy.pool import NullPool
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -12,6 +14,11 @@ IS_SERVERLESS = bool(
     os.environ.get("VERCEL")
     or os.environ.get("VERCEL_ENV")
     or os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
+)
+IS_PRODUCTION = bool(
+    IS_SERVERLESS
+    or os.environ.get("VERCEL_ENV", "").strip().lower() == "production"
+    or os.environ.get("FLASK_ENV", "").strip().lower() == "production"
 )
 
 
@@ -48,12 +55,23 @@ def ensure_writable_dir(preferred: Path, fallback_sub: str) -> Path:
 
 
 def _normalize_database_url(raw_url: str | None) -> str:
-    if not raw_url:
+    raw = (raw_url or "").strip()
+    if not raw:
         db_dir = ensure_writable_dir(INSTANCE_DIR, "instance")
         return f"sqlite:///{(db_dir / 'smart_student.db').as_posix()}"
-    if raw_url.startswith("postgres://"):
-        return raw_url.replace("postgres://", "postgresql://", 1)
-    return raw_url
+    if raw.startswith("postgres://"):
+        raw = raw.replace("postgres://", "postgresql+psycopg2://", 1)
+    elif raw.startswith("postgresql://"):
+        # SQLAlchemy 2.1+ defaults bare postgresql:// to psycopg v3; bind explicitly to psycopg2-binary
+        raw = raw.replace("postgresql://", "postgresql+psycopg2://", 1)
+    if raw.startswith("postgresql"):
+        parsed = urlsplit(raw)
+        host = (parsed.hostname or "").lower()
+        params = dict(parse_qsl(parsed.query, keep_blank_values=True))
+        if host not in {"localhost", "127.0.0.1", "::1"} and "sslmode" not in params:
+            params["sslmode"] = "require"
+            raw = urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(params), parsed.fragment))
+    return raw
 
 
 def _default_public_app_url() -> str:

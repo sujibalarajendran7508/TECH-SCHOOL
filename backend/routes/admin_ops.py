@@ -4,9 +4,8 @@ import csv
 import io
 import json
 from datetime import date, timedelta
-from pathlib import Path
 
-from flask import Blueprint, Response, current_app, g, jsonify, request, send_from_directory
+from flask import Blueprint, Response, current_app, g, jsonify, request
 from sqlalchemy import func
 
 from ..extensions import db
@@ -528,5 +527,7 @@ def update_settings():
 
 @admin_ops_bp.get("/uploads/<path:filename>")
 def serve_upload(filename):
-    upload_dir = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
-    return send_from_directory(upload_dir, filename)
+    return jsonify({
+        "error": "Filesystem upload storage is disabled; student photos are served from /api/students/<id>/photo.",
+        "code": "NOT_FOUND",
+    }), 404
