@@ -4,6 +4,7 @@ import io
 from pathlib import Path
 
 from flask import Blueprint, jsonify, request, send_file
+from sqlalchemy.orm import selectinload
 
 from ..extensions import db
 from ..models import QRCode, Student, utcnow
@@ -19,7 +20,12 @@ def list_qr_registry():
     q = (request.args.get("q") or "").strip().lower()
     status_filter = (request.args.get("status") or "All").strip()
 
-    students = Student.query.filter_by(student_status="Active").order_by(Student.full_name.asc()).all()
+    students = (
+        Student.query.options(selectinload(Student.qr_codes))
+        .filter_by(student_status="Active")
+        .order_by(Student.full_name.asc())
+        .all()
+    )
     total_active_students = len(students)
     generated_count = sum(1 for s in students if s.active_qr is not None)
     pending_count = sum(1 for s in students if s.latest_qr is None)

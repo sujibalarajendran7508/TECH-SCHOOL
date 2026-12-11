@@ -95,7 +95,7 @@ export function avatarInitials(name = 'Student') {
 
 export function studentAvatarHtml(photoUrl, name, sizeClasses = 'w-9 h-9', extraClasses = '') {
   if (photoUrl) {
-    return `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(name)}" onerror="this.onerror=null;this.style.display='none';this.nextElementSibling?.classList.remove('hidden');" class="${sizeClasses} rounded-full object-cover ${extraClasses}"><span class="hidden ${sizeClasses} rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm flex items-center justify-center shrink-0 ${extraClasses}">${escapeHtml(avatarInitials(name))}</span>`;
+    return `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.style.display='none';this.nextElementSibling?.classList.remove('hidden');" class="${sizeClasses} rounded-full object-cover ${extraClasses}"><span class="hidden ${sizeClasses} rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm flex items-center justify-center shrink-0 ${extraClasses}">${escapeHtml(avatarInitials(name))}</span>`;
   }
   return `<span class="${sizeClasses} rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm flex items-center justify-center shrink-0 ${extraClasses}">${escapeHtml(avatarInitials(name))}</span>`;
 }
@@ -113,7 +113,7 @@ export function renderQrSvg(seedText = 'NPS-10A-042', size = 140, ariaLabel = 'U
 
 export function renderBackendQrImg(qr, sizePx = 140, alt = 'Unique Student QR Code') {
   if (qr && qr.qr_image_url) {
-    return `<img src="${escapeHtml(qr.qr_image_url)}" alt="${escapeHtml(alt)}" width="${sizePx}" height="${sizePx}" class="block rounded-sm bg-white" style="width:${sizePx}px;height:${sizePx}px;object-fit:contain;">`;
+    return `<img src="${escapeHtml(qr.qr_image_url)}" alt="${escapeHtml(alt)}" width="${sizePx}" height="${sizePx}" loading="lazy" decoding="async" class="block rounded-sm bg-white" style="width:${sizePx}px;height:${sizePx}px;object-fit:contain;">`;
   }
   return renderQrSvg('NPS-10A-042', sizePx, alt);
 }

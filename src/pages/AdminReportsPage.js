@@ -60,10 +60,10 @@ export async function renderAdminReportsPage() {
               ${row.map((cell, idx) => {
                 if (idx === 0) return `<td class="px-4 py-3.5 font-mono text-mono-md text-primary">${escapeHtml(cell)}</td>`;
                 if (cell === 'Good Standing' || cell === 'Issued' || cell === 'Active' || cell === 'Pass') {
-                  return `<td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">${escapeHtml(cell)}</span></td>`;
+                  return `<td class="px-4 py-3.5"><span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">${escapeHtml(cell)}</span></td>`;
                 }
                 if (cell === 'Low Attendance' || cell === 'Pending' || cell === 'Needs Improvement') {
-                  return `<td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">${escapeHtml(cell)}</span></td>`;
+                  return `<td class="px-4 py-3.5"><span class="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">${escapeHtml(cell)}</span></td>`;
                 }
                 return `<td class="px-4 py-3.5 font-body text-body-md text-on-surface">${escapeHtml(cell)}</td>`;
               }).join('')}

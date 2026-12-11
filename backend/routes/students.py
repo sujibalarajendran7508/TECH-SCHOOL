@@ -5,6 +5,7 @@ import io
 
 from flask import Blueprint, current_app, jsonify, request, send_file, session
 from sqlalchemy import asc, desc, or_
+from sqlalchemy.orm import selectinload
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..extensions import db
@@ -25,29 +26,16 @@ students_bp = Blueprint("students", __name__, url_prefix="/api/students")
 portal_bp = Blueprint("portal", __name__, url_prefix="/api/portal")
 
 
-def _compute_student_stats(student: Student) -> dict:
-    att_rows = Attendance.query.filter_by(student_id=student.id).all()
-    held = len(att_rows)
-    present_exact = sum(1 for a in att_rows if a.status == "Present")
-    late_count = sum(1 for a in att_rows if a.status == "Late")
+def _format_stats_dict(held: int, present_exact: int, late_count: int, total_obt: float, total_max: float, assign_total: int, done_count: int) -> dict:
     attended = present_exact + late_count
     absent = held - attended
     att_pct = round((attended / held) * 100, 1) if held > 0 else 0.0
-
-    marks_rows = Marks.query.filter_by(student_id=student.id).all()
-    total_obt = sum(m.total_marks for m in marks_rows)
-    total_max = sum(m.maximum_marks for m in marks_rows)
     avg_marks = round((total_obt / total_max) * 100, 1) if total_max > 0 else 0.0
-
     if total_max > 0:
         _, raw_grade, _ = evaluate_marks(total_obt, total_max)
         overall_grade = f"Grade {raw_grade}"
     else:
         overall_grade = "N/A"
-
-    assign_rows = StudentAssignmentRecord.query.filter_by(student_id=student.id).all()
-    done_count = sum(1 for r in assign_rows if r.submission_status in ("Completed", "Late"))
-
     return {
         "attendance_pct": att_pct,
         "days_held": held,
@@ -59,8 +47,47 @@ def _compute_student_stats(student: Student) -> dict:
         "total_marks_max": int(total_max) if float(total_max).is_integer() else round(total_max, 1),
         "overall_grade": overall_grade,
         "assignments_done": done_count,
-        "assignments_total": len(assign_rows),
+        "assignments_total": assign_total,
     }
+
+
+def _compute_bulk_student_stats(student_ids: list[int]) -> dict[int, dict]:
+    if not student_ids:
+        return {}
+    att_by_sid = {sid: [0, 0, 0] for sid in student_ids}
+    for sid, status in db.session.query(Attendance.student_id, Attendance.status).filter(Attendance.student_id.in_(student_ids)).all():
+        counts = att_by_sid[sid]
+        counts[0] += 1
+        if status == "Present":
+            counts[1] += 1
+        elif status == "Late":
+            counts[2] += 1
+
+    marks_by_sid = {sid: [0.0, 0.0] for sid in student_ids}
+    for sid, obt, mx in db.session.query(Marks.student_id, Marks.total_marks, Marks.maximum_marks).filter(Marks.student_id.in_(student_ids)).all():
+        totals = marks_by_sid[sid]
+        totals[0] += obt or 0.0
+        totals[1] += mx or 0.0
+
+    assign_by_sid = {sid: [0, 0] for sid in student_ids}
+    for sid, sub_status in db.session.query(StudentAssignmentRecord.student_id, StudentAssignmentRecord.submission_status).filter(StudentAssignmentRecord.student_id.in_(student_ids)).all():
+        ac = assign_by_sid[sid]
+        ac[0] += 1
+        if sub_status in ("Completed", "Late"):
+            ac[1] += 1
+
+    return {
+        sid: _format_stats_dict(
+            att_by_sid[sid][0], att_by_sid[sid][1], att_by_sid[sid][2],
+            marks_by_sid[sid][0], marks_by_sid[sid][1],
+            assign_by_sid[sid][0], assign_by_sid[sid][1],
+        )
+        for sid in student_ids
+    }
+
+
+def _compute_student_stats(student: Student) -> dict:
+    return _compute_bulk_student_stats([student.id])[student.id]
 
 
 def _find_student_by_key(student_key: str) -> Student | None:
@@ -113,11 +140,12 @@ def list_students():
     else:
         query = query.order_by(asc(Student.full_name))
 
-    pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+    pagination = query.options(selectinload(Student.qr_codes)).paginate(page=page, per_page=per_page, error_out=False)
+    stats_map = _compute_bulk_student_stats([st.id for st in pagination.items])
     items = []
     for st in pagination.items:
         d = st.to_dict(include_qr=True)
-        d["stats"] = _compute_student_stats(st)
+        d["stats"] = stats_map.get(st.id, {})
         items.append(d)
 
     if sort == "qr_status":

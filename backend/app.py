@@ -4,10 +4,10 @@ import os
 import sys
 from pathlib import Path
 
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 from sqlalchemy import inspect
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError, ProgrammingError
 
 from .config import BASE_DIR, IS_PRODUCTION, Config, ensure_writable_dir
 from .extensions import db, migrate
@@ -97,12 +97,14 @@ def create_app(config_class=Config):
             "dialect": dialect,
         }), status_code
 
-    # Security response headers
+    # Security & static caching response headers
     @app.after_request
     def add_security_headers(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        if IS_PRODUCTION and request.path.startswith("/src/") and response.status_code == 200:
+            response.headers.setdefault("Cache-Control", "public, max-age=3600")
         return response
 
     # JSON error handlers for API routes
@@ -150,11 +152,13 @@ def create_app(config_class=Config):
                     seed_database()
                 except IntegrityError:
                     db.session.rollback()
-            elif inspect(db.engine).has_table("admins"):
+            else:
+                from .models import Admin
                 try:
-                    seed_database()
-                except IntegrityError:
-                    # Concurrent serverless cold starts can race to insert seed records
+                    if db.session.query(Admin.id).first() is None:
+                        seed_database()
+                except (IntegrityError, OperationalError, ProgrammingError):
+                    # Schema not initialized yet or concurrent serverless cold start race
                     db.session.rollback()
 
     return app

@@ -1,7 +1,7 @@
 // Public Home Page (/, /about, /features, /how-it-works) — polished SaaS alignment, spacing, and visual hierarchy
 import { renderQrSvg } from '../utils/ui.js';
 
-const HERO_STUDENT_PHOTO = 'https://lh3.googleusercontent.com/aida/ALJJyrC170bdUtMUyTzbCmlqoaiqcxZt1BzltzPL1sWT7QEqSt2aqFbPB57spMoNBDGgCnxBKeQ4IwJmYWqVw7iOBzD7UR-AZkym_CjM5AvLTCBDNRaveIt0M82C4n9ssnM_fsKlvMf_R2ANuuMjUKbOqRawGUeLqt4SfsFwrtu3beccvPc9Rm9prkxf__-7rlTlgczhgspVfd4xZ04NJXgb0tGyqOpds1bIHl45wnDpt5Xmga9aviHMwsWE';
+const HERO_STUDENT_PHOTO = '/src/assets/avatar-ananya.svg';
 
 export function renderHomePage({ path }) {
   const app = document.getElementById('app');

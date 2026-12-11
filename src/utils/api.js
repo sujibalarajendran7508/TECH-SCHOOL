@@ -14,7 +14,36 @@ export const sessionState = {
   authenticated: false,
   admin: null,
   csrfToken: null,
+  lastCheckedAt: 0,
 };
+
+const SESSION_CACHE_TTL_MS = 60_000;
+const GET_CACHE_TTL_MS = 15_000;
+const GET_CACHE_MAX_ENTRIES = 60;
+const getResponseCache = new Map();
+const inFlightGets = new Map();
+
+export function clearApiCache() {
+  getResponseCache.clear();
+}
+
+function getCachedResponse(cacheKey) {
+  const entry = getResponseCache.get(cacheKey);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > GET_CACHE_TTL_MS) {
+    getResponseCache.delete(cacheKey);
+    return null;
+  }
+  return entry.data;
+}
+
+function setCachedResponse(cacheKey, data) {
+  if (getResponseCache.size >= GET_CACHE_MAX_ENTRIES) {
+    const oldestKey = getResponseCache.keys().next().value;
+    if (oldestKey !== undefined) getResponseCache.delete(oldestKey);
+  }
+  getResponseCache.set(cacheKey, { data, ts: Date.now() });
+}
 
 async function ensureCsrf() {
   if (sessionState.csrfToken) return sessionState.csrfToken;
@@ -26,56 +55,90 @@ async function ensureCsrf() {
 
 export async function apiRequest(path, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
-  const headers = new Headers(options.headers || {});
-  const isFormData = options.body instanceof FormData;
+  const isCacheableGet = method === 'GET' && !options.noCache && path !== '/api/auth/me' && path !== '/api/auth/csrf';
+  const cacheKey = `${getApiBase()}${path}`;
 
-  if (!isFormData && options.body !== undefined && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
+  if (isCacheableGet) {
+    const cached = getCachedResponse(cacheKey);
+    if (cached !== null) return cached;
+    if (inFlightGets.has(cacheKey)) return inFlightGets.get(cacheKey);
   }
 
-  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !path.startsWith('/api/portal/') && path !== '/api/auth/login') {
-    const token = await ensureCsrf();
-    if (token) headers.set('X-CSRF-Token', token);
-  }
+  const execute = async () => {
+    const headers = new Headers(options.headers || {});
+    const isFormData = options.body instanceof FormData;
 
-  const res = await fetch(`${getApiBase()}${path}`, {
-    ...options,
-    method,
-    headers,
-    credentials: 'include',
-    body: isFormData || options.body === undefined || typeof options.body === 'string'
-      ? options.body
-      : JSON.stringify(options.body),
-  });
-
-  const contentType = res.headers.get('Content-Type') || '';
-  const data = contentType.includes('application/json') ? await res.json() : await res.text();
-
-  if (!res.ok) {
-    const errMsg = (data && data.error) || `Request failed (${res.status})`;
-    const err = new Error(errMsg);
-    err.status = res.status;
-    err.code = data?.code;
-    err.data = data;
-
-    if (res.status === 401 && !options.skipAuthRedirect && window.location.pathname.startsWith('/admin') && window.location.pathname !== '/admin/login') {
-      sessionState.authenticated = false;
-      sessionState.admin = null;
-      showToast('Admin authentication required. Please sign in.', 'warning');
-      navigate('/admin/login', { replace: true });
+    if (!isFormData && options.body !== undefined && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
     }
-    throw err;
+
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !path.startsWith('/api/portal/') && path !== '/api/auth/login') {
+      const token = await ensureCsrf();
+      if (token) headers.set('X-CSRF-Token', token);
+    }
+
+    const res = await fetch(`${getApiBase()}${path}`, {
+      ...options,
+      method,
+      headers,
+      credentials: 'include',
+      body: isFormData || options.body === undefined || typeof options.body === 'string'
+        ? options.body
+        : JSON.stringify(options.body),
+    });
+
+    const contentType = res.headers.get('Content-Type') || '';
+    const data = contentType.includes('application/json') ? await res.json() : await res.text();
+
+    if (!res.ok) {
+      const errMsg = (data && data.error) || `Request failed (${res.status})`;
+      const err = new Error(errMsg);
+      err.status = res.status;
+      err.code = data?.code;
+      err.data = data;
+
+      if (res.status === 401 && !options.skipAuthRedirect && window.location.pathname.startsWith('/admin') && window.location.pathname !== '/admin/login') {
+        sessionState.authenticated = false;
+        sessionState.admin = null;
+        sessionState.lastCheckedAt = 0;
+        clearApiCache();
+        showToast('Admin authentication required. Please sign in.', 'warning');
+        navigate('/admin/login', { replace: true });
+      }
+      throw err;
+    }
+
+    if (isCacheableGet) {
+      setCachedResponse(cacheKey, data);
+    } else if (method !== 'GET') {
+      clearApiCache();
+      if (path.startsWith('/api/admin/settings') || path.startsWith('/api/auth/')) {
+        sessionState.lastCheckedAt = 0;
+      }
+    }
+
+    return data;
+  };
+
+  if (isCacheableGet) {
+    const promise = execute().finally(() => inFlightGets.delete(cacheKey));
+    inFlightGets.set(cacheKey, promise);
+    return promise;
   }
 
-  return data;
+  return execute();
 }
 
-export async function refreshAdminSession() {
+export async function refreshAdminSession({ force = false } = {}) {
+  if (!force && sessionState.checked && sessionState.authenticated && sessionState.admin && (Date.now() - sessionState.lastCheckedAt < SESSION_CACHE_TTL_MS)) {
+    return sessionState;
+  }
   const data = await apiRequest('/api/auth/me', { skipAuthRedirect: true });
   sessionState.checked = true;
   sessionState.authenticated = Boolean(data.authenticated);
   sessionState.admin = data.admin || null;
   sessionState.csrfToken = data.csrf_token || sessionState.csrfToken;
+  sessionState.lastCheckedAt = Date.now();
   return sessionState;
 }
 
@@ -98,6 +161,8 @@ export const api = {
       sessionState.authenticated = true;
       sessionState.admin = data.admin;
       sessionState.csrfToken = data.csrf_token;
+      sessionState.lastCheckedAt = Date.now();
+      clearApiCache();
       return data;
     },
     logout: async () => {
@@ -105,6 +170,8 @@ export const api = {
       sessionState.authenticated = false;
       sessionState.admin = null;
       sessionState.csrfToken = data.csrf_token;
+      sessionState.lastCheckedAt = 0;
+      clearApiCache();
       return data;
     },
     changePassword: (payload) => apiRequest('/api/auth/change-password', { method: 'POST', body: payload }),

@@ -13,7 +13,7 @@ const ADMIN_NAV_ITEMS = [
   { path: '/admin/settings', label: 'Settings', icon: 'settings' },
 ];
 
-const DEFAULT_ADMIN_AVATAR = 'https://lh3.googleusercontent.com/aida/ALJJyrCWQKJt2Qb5ugJT0quIZlPJKNf23oq6o_6yuObWV65K5KUBgsf-BMJkuxBSKo5Piho-DM4YhfXVeHxWiucP4DMImyCQALfKX8fjDslzpB6sbFmoopPs_HhD0FPykXJwaUycuiHO79eKfkCcqTOBrJLBKZA5GDrDMaBO5au8t0tZaNVBkDOd8PMbu7SU-Wj7FxP7X8D8ITIxDNn6nkagIE3KL9cZrTgaSlZArL-N2HdRWhcdN5Uo';
+const DEFAULT_ADMIN_AVATAR = '/src/assets/avatar-admin.svg';
 
 function isNavActive(item, activePath) {
   if (item.matchPrefix) {

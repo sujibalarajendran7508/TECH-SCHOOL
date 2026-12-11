@@ -7,6 +7,7 @@ from datetime import date, timedelta
 
 from flask import Blueprint, Response, current_app, g, jsonify, request
 from sqlalchemy import func
+from sqlalchemy.orm import joinedload, selectinload
 
 from ..extensions import db
 from ..models import (
@@ -60,8 +61,14 @@ def get_dashboard():
     absent_today = sum(1 for r in att_reference_rows if r.status == "Absent")
     late_today = sum(1 for r in att_reference_rows if r.status == "Late")
 
-    all_att = Attendance.query.all()
-    avg_att = round(sum(1 for r in all_att if r.status in ("Present", "Late")) / len(all_att) * 100, 1) if all_att else 0.0
+    att_status_counts = dict(
+        db.session.query(Attendance.status, func.count(Attendance.id))
+        .group_by(Attendance.status)
+        .all()
+    )
+    total_att = sum(att_status_counts.values())
+    attended_all = att_status_counts.get("Present", 0) + att_status_counts.get("Late", 0)
+    avg_att = round(attended_all / total_att * 100, 1) if total_att else 0.0
 
     pending_assignments = StudentAssignmentRecord.query.filter_by(submission_status="Pending").count()
     total_classes = (
@@ -71,13 +78,27 @@ def get_dashboard():
         or 0
     )
 
-    # 1. Attendance Overview (5 most recent days)
+    # 1. Attendance Overview (5 most recent days in a single grouped query)
     recent_dates = [today - timedelta(days=i) for i in range(4, -1, -1)]
-    att_overview = []
-    for d in recent_dates:
-        rows = Attendance.query.filter_by(attendance_date=d).all()
-        pct = round(sum(1 for r in rows if r.status in ("Present", "Late")) / len(rows) * 100) if rows else 0
-        att_overview.append({"label": d.strftime("%a"), "date": d.isoformat(), "percentage": pct})
+    daily_totals = {d: [0, 0] for d in recent_dates}
+    for att_d, att_status, cnt in (
+        db.session.query(Attendance.attendance_date, Attendance.status, func.count(Attendance.id))
+        .filter(Attendance.attendance_date >= recent_dates[0], Attendance.attendance_date <= recent_dates[-1])
+        .group_by(Attendance.attendance_date, Attendance.status)
+        .all()
+    ):
+        if att_d in daily_totals:
+            daily_totals[att_d][0] += cnt
+            if att_status in ("Present", "Late"):
+                daily_totals[att_d][1] += cnt
+    att_overview = [
+        {
+            "label": d.strftime("%a"),
+            "date": d.isoformat(),
+            "percentage": round(daily_totals[d][1] / daily_totals[d][0] * 100) if daily_totals[d][0] else 0,
+        }
+        for d in recent_dates
+    ]
 
     # 2. Class-wise & Section-wise Student Counts
     class_rows = (
@@ -124,7 +145,12 @@ def get_dashboard():
         {"subject": sub_name, "average_pct": round(avg_val or 0, 1)} for sub_name, avg_val in perf_rows
     ]
 
-    recent_marks = Marks.query.order_by(Marks.updated_date.desc(), Marks.id.desc()).limit(6).all()
+    recent_marks = (
+        Marks.query.options(joinedload(Marks.student), joinedload(Marks.subject))
+        .order_by(Marks.updated_date.desc(), Marks.id.desc())
+        .limit(6)
+        .all()
+    )
     recent_exam_results = []
     for m in recent_marks:
         pct, auto_grade, auto_status = evaluate_marks(m.total_marks, m.maximum_marks)
@@ -254,6 +280,8 @@ def _build_report_payload(
             | (Student.register_number.ilike(like))
             | (Student.admission_number.ilike(like))
         )
+    if category == "student":
+        students_q = students_q.options(selectinload(Student.qr_codes))
     students = students_q.order_by(Student.full_name.asc()).all()
 
     if category == "student":
@@ -308,7 +336,7 @@ def _build_report_payload(
             "Grade",
             "Result Status",
         ]
-        mq = Marks.query.join(Student).join(Subject)
+        mq = Marks.query.options(joinedload(Marks.student), joinedload(Marks.subject)).join(Student).join(Subject)
         if class_name and not class_name.startswith("All"):
             mq = mq.filter(Student.year == class_name)
         if section and not section.startswith("All"):
@@ -366,18 +394,26 @@ def _build_report_payload(
 
     headers = ["Admission No.", "Student Name", "Class", "Section", "Days Present", "Attendance %", "Status"]
     rows = []
-    for s in students:
-        aq = Attendance.query.filter_by(student_id=s.id)
+    student_ids = [s.id for s in students]
+    att_map = {sid: [0, 0, 0] for sid in student_ids}
+    if student_ids:
+        aq = db.session.query(Attendance.student_id, Attendance.status).filter(Attendance.student_id.in_(student_ids))
         if subject_id:
-            aq = aq.filter_by(subject_id=subject_id)
+            aq = aq.filter(Attendance.subject_id == subject_id)
         if start_d:
             aq = aq.filter(Attendance.attendance_date >= start_d)
         if end_d:
             aq = aq.filter(Attendance.attendance_date <= end_d)
-        att_list = aq.all()
-        held = len(att_list)
-        present = sum(1 for a in att_list if a.status in ("Present", "Late"))
-        late_cnt = sum(1 for a in att_list if a.status == "Late")
+        for sid, att_status in aq.all():
+            counts = att_map[sid]
+            counts[0] += 1
+            if att_status in ("Present", "Late"):
+                counts[1] += 1
+            if att_status == "Late":
+                counts[2] += 1
+
+    for s in students:
+        held, present, late_cnt = att_map[s.id]
         pct = round((present / held) * 100, 1) if held > 0 else 0.0
         status_txt = "Good Standing" if pct >= 75 else "Low Attendance"
         if period == "Low Attendance (<75%)" and pct >= 75:

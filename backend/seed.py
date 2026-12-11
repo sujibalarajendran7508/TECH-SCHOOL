@@ -30,9 +30,9 @@ from .services.school_config import (
     evaluate_marks,
 )
 
-ANANYA_PHOTO = "https://lh3.googleusercontent.com/aida/ALJJyrC170bdUtMUyTzbCmlqoaiqcxZt1BzltzPL1sWT7QEqSt2aqFbPB57spMoNBDGgCnxBKeQ4IwJmYWqVw7iOBzD7UR-AZkym_CjM5AvLTCBDNRaveIt0M82C4n9ssnM_fsKlvMf_R2ANuuMjUKbOqRawGUeLqt4SfsFwrtu3beccvPc9Rm9prkxf__-7rlTlgczhgspVfd4xZ04NJXgb0tGyqOpds1bIHl45wnDpt5Xmga9aviHMwsWE"
-ROHAN_PHOTO = "https://lh3.googleusercontent.com/aida/ALJJyrBrHP325USdq8vF2LmbBn6IKPGaTcUi1nCQeJtS1E5l2R4uNgfM9o4LoyRmVxIqKlVpFHRZMj9JAR89n1DqxmbpMR3oirewsSygRXfZIJSFfXQLk-HG9vk3O6ijjyk_lZY0GtyxjI1hKGZ9rXwTBlESER-GRRZiTNGhYRKIV3ubSyigGlI2e2niYhHK5bVB4Xig4giuwxJORcPxKhzDgECW4f3k5VaqIAetNKnjnY0cz6I7P5_UIQ"
-PRIYA_PHOTO = "https://lh3.googleusercontent.com/aida/ALJJyrDGLwiBbveJ1kIRLaUn6RhGf2YFyfoepnYZQKP6LhieVvJjjU_5BWSqJpS001bHYcPBXPX7BZktOxCc1AKL5kqaeoXPL7OmBwDvtysP_ej54uRIj5A1QG36ViIZJoYz0QQ6RbxwHXU2-gftK5W8NycFlGZx-ooi9FugheWFDRI0GTLqk2slGInULq4lJB_3WfkKORWGuz9nYf67vRh5Sdm3pm_to2TDeGAtUjed_Fw5hKTkIbe9"
+ANANYA_PHOTO = "/src/assets/avatar-ananya.svg"
+ROHAN_PHOTO = "/src/assets/avatar-rohan.svg"
+PRIYA_PHOTO = "/src/assets/avatar-priya.svg"
 
 
 def seed_database():
